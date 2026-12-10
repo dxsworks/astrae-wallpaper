@@ -82,6 +82,7 @@
   #bar input[type=range] { width: 150px; }
   #bar output { width: 40px; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
   footer { flex: none; padding: 8px 20px; background: var(--panel); border-top: 1px solid var(--muted); color: var(--fg-2); font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+  a.guide { font-size: 13px; color: var(--fg-2); text-underline-offset: 3px; white-space: nowrap; } a.guide:hover, .help a:hover { color: var(--fg); } .help a { color: inherit; text-underline-offset: 3px; }
   footer a { color: inherit; text-underline-offset: 3px; } footer a:hover { color: var(--fg); }
   @media (max-width: 760px) {
     body { height: auto; } .work { flex-direction: column; } main { order: -1; } aside { width: auto; border-right: 0; border-top: 1px solid var(--muted); }
@@ -95,7 +96,7 @@
   <div class="roles" id="roles"></div>
   <div class="acts">
     <label class="switch" title="제목(Astrae Oratio), 세로 문구, 라이선스를 잠금화면에 얹어요"><input type="checkbox" id="textOn">제목·문구 넣기</label>
-    <div class="row"><button id="play">미리보기</button>
+    <div class="row"><a class="guide" href="guide.html">적용 가이드</a><button id="play">미리보기</button>
       <button id="png" title="지금 보이는 화면을 기기 해상도의 그림 한 장으로 받아요 (기기 테두리와 시계는 빠져요)">PNG 저장</button>
       <select id="ios" aria-label="배경화면 파일을 쓸 iOS 버전" title="배경화면 파일을 쓸 iOS 버전"><option value="ios27">iOS 27</option><option value="ios26">iOS 26 이하</option></select>
       <button class="primary" id="tendies" title="잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요">배경화면 파일 만들기</button></div>
@@ -123,7 +124,7 @@
         <li>그림이나 캐릭터를 고르고, 그림은 끌거나 휠로 위치를 맞춰요.</li>
         <li>위쪽 <b>+</b> 칸을 눌러 잠금화면·밀어 올릴 때·꺼진 화면에 넣어요. 잠금화면에 여러 장을 넣으면 기울일 때 바뀌어요.</li>
         <li><b>PNG 저장</b>은 그림 한 장이에요. 사진 앱에 넣고 배경화면으로 지정하면 돼요.</li>
-        <li><b>배경화면 파일</b>(.tendies)에는 기울기·밀기 효과가 들어가요. iOS 27은 Erosion, iOS 26 이하는 Nugget 같은 도구로 적용해요. Apple 공식 방법이 아니라서, 쓰기 전에 기기를 꼭 백업하세요.</li>
+        <li><b>배경화면 파일</b>(.tendies)에는 기울기·밀기 효과가 들어가요. iOS 27은 Erosion, iOS 26 이하는 Nugget 같은 도구로 적용해요. Apple 공식 방법이 아니라서, 쓰기 전에 기기를 꼭 백업하세요. 버전별 방법은 <a href="guide.html">적용 가이드</a>에 있어요.</li>
         <li>구성은 이 브라우저에 저절로 저장돼요.</li>
       </ol>
     </section>

@@ -43,6 +43,7 @@ const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ target, model, rect: rects, lenticular: lens, unlock, aod, text })); } catch (e) {}
 }
+const HAS_AOD = () => target === 'iphone';                    // iPads have no always-on display: no AOD slot or preview there
 function restore() {
   let j; try { j = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!j) return;
@@ -54,6 +55,7 @@ function restore() {
     const L = ((j.lenticular || {})[t] || []).map(k => k && known(k) ? k : null);
     if (L.length === 5) lens[t] = L;
     for (const [o, v] of [[unlock, (j.unlock || {})[t]], [aod, (j.aod || {})[t]]]) o[t] = v && known(v) ? v : null;
+    aod.ipad = null;
   }
 }
 const changed = () => { save(); show(); };
@@ -104,7 +106,7 @@ function marks() {
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 2) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 2)).join('') +
     `</div><div class="axis"><span>← 왼쪽 기울임</span><b>가운데</b><span>오른쪽 기울임 →</span></div></div>` +
     `<div><div class="rl">밀어 올릴 때</div><div class="tiles">${tile(unlock[target], 'data-role="unlock"')}</div><div class="axis one">${unlock[target] ? nameOf(unlock[target]) : '안 씀'}</div></div>` +
-    `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles">${tile(aod[target], 'data-role="aod"')}</div><div class="axis one">${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}</div></div>`;
+    (HAS_AOD() ? `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles">${tile(aod[target], 'data-role="aod"')}</div><div class="axis one">${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}</div></div>` : '');
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     const k = cur();
@@ -124,10 +126,11 @@ function marks() {
   // which view controls apply to what is on screen
   const edit = !ch && !playing;
   $('zoomBox').hidden = $('reset').hidden = $('grid').hidden = !edit;
+  if (!HAS_AOD()) aodView = false;
   $('swipeBox').hidden = !(playing ? unlock[target] && !aodView : ch);
   $('swipeLabel').textContent = playing ? '밀어 올리기' : '컷인 진행';
   $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
-  $('aodView').hidden = !playing; $('aodView').classList.toggle('on', aodView);
+  $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
   $('play').textContent = playing ? '미리보기 끝' : '미리보기'; $('play').classList.toggle('on', playing);
   $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
   cv.classList.toggle('fixed', !edit);

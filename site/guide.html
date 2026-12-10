@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배경화면 적용 가이드</title>
+<style>
+  :root { --bg: #0B1120; --panel: #0F172A; --card: #1B2336; --muted: #272F42; --border: #334155; --fg: #F8FAFC; --fg-2: #94A3B8; --accent: #22C55E; --r: 8px; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.7 Inter, system-ui, "Malgun Gothic", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--muted); }
+  header strong { white-space: nowrap; font-size: 16px; margin-right: 8px; }
+  #toc { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }   /* scrolls sideways when narrow, no bar */
+  #toc::-webkit-scrollbar { display: none; }
+  header a { white-space: nowrap; font-size: 14px; color: var(--fg-2); text-decoration: none; padding: 0 12px; height: 36px; line-height: 36px; border-radius: var(--r); transition: background .15s, color .15s; }
+  header a:hover { background: var(--muted); color: var(--fg); }
+  header a.btn { background: var(--muted); color: var(--fg); }
+  :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  main { max-width: 800px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0 0 12px; }
+  h2 { font-size: 21px; margin: 48px 0 12px; padding-top: 24px; border-top: 1px solid var(--muted); }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  p { margin: 12px 0; }
+  a { color: #86EFAC; text-underline-offset: 3px; word-break: break-all; }
+  strong { font-weight: 600; }
+  code { font: 14px/1.5 ui-monospace, Consolas, monospace; background: var(--card); padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  pre { background: var(--card); padding: 14px 16px; border-radius: var(--r); overflow-x: auto; margin: 12px 0; }
+  pre code { background: none; padding: 0; word-break: normal; }
+  ol, ul { padding-left: 24px; margin: 12px 0; } li { margin: 6px 0; } li > ul { margin: 6px 0; }
+  .wrap { overflow-x: auto; margin: 16px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--muted); vertical-align: top; }
+  th { color: var(--fg-2); font-weight: 600; white-space: nowrap; }
+  #err { color: var(--fg-2); }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><strong>배경화면 적용 가이드</strong><nav id="toc" aria-label="목차"></nav><a class="btn" href="./">구성 툴</a></header>
+<main id="doc"><p id="err">가이드를 불러오는 중이에요.</p></main>
+<script>
+// The guide's text lives in INSTALL_GUIDE.md (one source). This page only draws it: headings, paragraphs,
+// tables, numbered / bulleted lists (with indented sub-bullets and code), fenced code, bold, `code`, links.
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function inline(s) {
+  const keep = [];                                             // code spans are kept out of the other rules
+  s = esc(s).replace(/`([^`]+)`/g, (_, c) => { keep.push(`<code>${c}</code>`); return `\u0000${keep.length - 1}\u0000`; });
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+       .replace(/\[([^\]]+)\]\((https?:[^)\s]+|[\w./-]+)\)/g, '<a href="$2">$1</a>')
+       .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
+}
+function render(md) {
+  const L = md.replace(/\r/g, '').split('\n'), out = [];
+  let i = 0, para = [];
+  const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } };
+  const fence = ind => {                                       // ``` ... ``` starting at line i, returns the html
+    const body = []; i++;
+    while (i < L.length && !L[i].trim().startsWith('```')) body.push(L[i++].slice(ind));
+    i++; return `<pre><code>${esc(body.join('\n'))}</code></pre>`;
+  };
+  while (i < L.length) {
+    const s = L[i], t = s.trim();
+    let m;
+    if (!t) { flush(); i++; }
+    else if (t.startsWith('```')) { flush(); out.push(fence(s.indexOf('`'))); }
+    else if ((m = /^(#{1,3}) (.+)/.exec(s))) {
+      flush(); const n = m[1].length, id = n === 2 ? ` id="s${out.filter(x => x.startsWith('<h2')).length + 1}"` : '';
+      out.push(`<h${n}${id}>${inline(m[2])}</h${n}>`); i++;
+    }
+    else if (/^-{3,}$/.test(t)) { flush(); i++; }             // section rule: the h2 border already separates
+    else if (t.startsWith('|')) {
+      flush(); const rows = [];
+      while (i < L.length && L[i].trim().startsWith('|')) rows.push(L[i++].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+      const head = rows[0], body = rows.slice(/^[-: ]+$/.test(rows[1].join('')) ? 2 : 1);
+      out.push(`<div class="wrap"><table><thead><tr>${head.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>` +
+        body.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>');
+    }
+    else if (/^(\d+\.|-) /.test(s)) {
+      flush(); const ord = /^\d/.test(s), items = [];
+      while (i < L.length && (ord ? /^\d+\. /.test(L[i]) : /^- /.test(L[i]))) {
+        let li = inline(L[i++].replace(/^(\d+\.|-) /, '')), sub = [];
+        while (i < L.length && /^\s{2,}\S/.test(L[i])) {       // indented lines belong to this item
+          const x = L[i], xt = x.trim();
+          if (xt.startsWith('```')) { if (sub.length) { li += `<ul>${sub.join('')}</ul>`; sub = []; } li += fence(x.indexOf('`')); }
+          else if (xt.startsWith('- ')) { sub.push(`<li>${inline(xt.slice(2))}</li>`); i++; }
+          else { li += ' ' + inline(xt); i++; }
+        }
+        if (sub.length) li += `<ul>${sub.join('')}</ul>`;
+        items.push(`<li>${li}</li>`);
+      }
+      out.push(`<${ord ? 'ol' : 'ul'}>${items.join('')}</${ord ? 'ol' : 'ul'}>`);
+    }
+    else { para.push(t); i++; }
+  }
+  flush(); return out.join('\n');
+}
+fetch('INSTALL_GUIDE.md?t=' + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); }).then(md => {
+  const doc = document.getElementById('doc'); doc.innerHTML = render(md);
+  document.title = doc.querySelector('h1').textContent;
+  document.getElementById('toc').innerHTML = [...doc.querySelectorAll('h2')].map(h =>
+    `<a href="#${h.id}">${h.textContent.replace(/^\d+\.\s*/, '').split(' — ')[0].replace(/\s*\(.*\)$/, '')}</a>`).join('');
+}).catch(() => { document.getElementById('err').textContent = '가이드 파일(INSTALL_GUIDE.md)을 불러오지 못했어요.'; });
+</script>
+</body>
+</html>

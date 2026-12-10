@@ -15,6 +15,8 @@ Astrae Oratio 그림과 캐릭터로 아이폰·아이패드 배경화면을 만
 ```
 site/                 올라가는 것 전부. 빌드 단계 없음
   index.html          화면과 스타일
+  guide.html          배경화면 적용 가이드 페이지. INSTALL_GUIDE.md를 읽어서 그린다
+  INSTALL_GUIDE.md    가이드 본문(원본 툴의 가이드를 이 사이트에 맞게 고친 사본)
   js/app.js           화면 동작: 선택, 위치 조정, 구성, 미리보기, 내보내기, 저장
   js/sim.js           CAML 근사 렌더러(자이로 프로젝트 tools/sim_caml.py 이식). 캐릭터 미리보기에 쓴다
   js/caml.js          CAML 작성기와 구성 → 문서 조립(build.py Doc, make_tendies.py Dev·lens·assemble 이식)
@@ -22,6 +24,7 @@ site/                 올라가는 것 전부. 빌드 단계 없음
   assets/             그림·캐릭터·문구 레이어·템플릿. git에는 넣지 않는다(아래)
 tools/
   extract_assets.py   site/assets 를 다시 뽑는다
+  sync_guide.py       원본 툴의 적용 가이드를 가져와 사이트에 맞게 고친다
   serve.py            로컬 정적 서버(+ 확인용 파일 받기)
   compare_tendies.py  사이트가 만든 .tendies 를 파이썬 결과와 비교
 ```
@@ -53,6 +56,16 @@ python tools/extract_assets.py --tool "<배경화면 툴 폴더>" [--gyro C:\pro
 
 지금 크기(2026-12-10): 475개 파일, 108MB. 그림 38MB, 캐릭터 18명 64MB, 문구 레이어 3MB. 가장 큰 파일은 `art/map.webp` 9.3MB다. 캐릭터 그림은 원본 PNG(캐릭터당 약 21MB)를 WebP 품질 92로 줄였고, 내보낼 때 브라우저가 다시 PNG로 바꿔 넣는다.
 
+## 적용 가이드 다시 가져오기
+
+가이드 원문은 로컬 툴 폴더의 `INSTALL_GUIDE.md`와 `guide.html`이다. 원문이 바뀌면 아래를 다시 돌린다.
+
+```
+python tools/sync_guide.py --tool "<배경화면 툴 폴더>"
+```
+
+로컬 툴 기준으로 적힌 곳(2-2·2-3장의 파일 만들기, 5장의 그림 한 장 만들기, 출력 폴더 이름)만 이 사이트의 방식으로 바꾸고 나머지는 원문 그대로 둔다. 바꿔 넣는 글은 스크립트 안에 있다. 원문에 로컬 전용 내용이 새로 생기면 스크립트가 멈추고 그 줄을 알려 준다.
+
 ## 확인: 파이썬 결과와 비교
 
 사이트에서 구성을 만든 뒤 개발자 도구 콘솔에서 파일과 구성을 `out/`으로 보낸다(`tools/serve.py`로 띄웠을 때만 된다).
@@ -73,7 +86,7 @@ python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.te
 2. 문서: 같은 구성으로 `make_tendies.assemble()`을 돌렸을 때 main.caml 글자가 같은가
 3. 그림: 자산 이름과 픽셀 크기가 같은가, 픽셀 평균 차이는 얼마인가
 
-2026-12-10에 네 구성으로 돌렸고 전부 통과했다.
+2026-12-10에 네 구성으로 돌렸고 전부 통과했다. 그 뒤 원본 툴을 따라 아이패드의 꺼진 화면 칸을 숨겼다(아이패드에는 AOD가 없다). 표의 넷째 구성은 숨기기 전에 만든 것이다.
 
 | 구성 | 파일 | main.caml | 그림 평균 차이(0~255) |
 |---|---|---|---|
