@@ -1,0 +1,5 @@
+out/
+__pycache__/
+.claude/
+# pictures and character scenes: rebuilt by tools/extract_assets.py, uploaded with the site, kept out of git (README)
+site/assets/

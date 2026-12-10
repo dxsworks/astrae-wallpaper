@@ -1,0 +1,395 @@
+// The screen: choose pictures / characters, place them, compose lock / swipe-up / AOD, preview, export.
+import { parseLayers, bindings, render, parseCaml } from './sim.js';
+import { Dev, assemble, canvas } from './caml.js';
+import { pack } from './tendies.js';
+
+const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드' };
+const CH_OPEN = 0.3;       // character as a still picture: eyes open, cut-in bands not in yet
+const KEY = 'astrae-wallpaper:v1';
+const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CLOSE = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></i>';
+let cfg, tpl, target = 'iphone', art, ch = null, grid = false, playing = false, aodView = false, chrome = true, busy = false;
+// everything below is per device. A "key" is a picture id, or 'ch:<id>' for a character.
+let model = {}, rects = { ipad: {}, iphone: {} };            // rects[target][art] = [x, y, w, h] in source px (only pictures you moved)
+// lock screen: five positions, [2] = centre (seen holding the phone still), [0..1] = tilted left, [3..4] = tilted right; null = empty.
+// One picture = fixed, several = they change with the tilt. A character takes the centre and stands alone.
+const lens = { ipad: Array(5).fill(null), iphone: Array(5).fill(null) };
+const unlock = { ipad: null, iphone: null };                  // key shown while swiping up, or null = not used
+const aod = { ipad: null, iphone: null };                     // key for the always-on display, or null = same as the lock screen
+const text = { ipad: true, iphone: true };                    // fixed text on/off
+const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(id);
+const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
+const load = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error(src + ' 을(를) 불러오지 못했어요')); i.src = src; });
+const size = () => model[target].split('x').map(Number);
+const isCh = k => typeof k === 'string' && k.startsWith('ch:');
+const cur = () => ch ? 'ch:' + ch : art;                      // what the canvas shows now
+const artOf = k => cfg.arts.find(a => a.id === k);
+const nameOf = k => !k ? '' : isCh(k) ? (cfg.chars.find(c => c.id === k.slice(3)) || {}).name || k : (artOf(k) || {}).label || k;
+const thumbOf = k => isCh(k) ? `assets/thumb/ch_${k.slice(3)}.jpg` : `assets/thumb/${k}.jpg`;
+const chOf = k => isCh(k) ? k.slice(3) : null;
+const C = k => chars.get(target + chOf(k)).data;              // a loaded character on this device
+const filled = () => lens[target].map((k, i) => k && { k, p: i - 2 }).filter(Boolean);       // p = position, -2 .. +2
+const resting = () => filled().sort((a, b) => Math.abs(a.p) - Math.abs(b.p))[0];             // the entry seen at rest
+// Once a character is on the lock screen the whole wallpaper belongs to that character: no other one anywhere.
+function clash(k, toNormal) {
+  const c = chOf(k); if (!c) return false;
+  const others = keys => keys.map(chOf).some(x => x && x !== c);
+  return toNormal ? others([...lens[target], unlock[target], aod[target]]) : others(lens[target]);
+}
+const here = a => !a.only || a.only === target;               // some pictures are for one device only
+const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts.some(a => a.id === k);
+
+// ---- the composition lives in this browser
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ target, model, rect: rects, lenticular: lens, unlock, aod, text })); } catch (e) {}
+}
+function restore() {
+  let j; try { j = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!j) return;
+  if (j.target in cfg.models) target = j.target;
+  for (const t in cfg.models) {
+    if (j.model && j.model[t] in cfg.models[t]) model[t] = j.model[t];
+    if (j.text && typeof j.text[t] === 'boolean') text[t] = j.text[t];
+    for (const [id, r] of Object.entries((j.rect || {})[t] || {})) if (known(id) && Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) rects[t][id] = r;
+    const L = ((j.lenticular || {})[t] || []).map(k => k && known(k) ? k : null);
+    if (L.length === 5) lens[t] = L;
+    for (const [o, v] of [[unlock, (j.unlock || {})[t]], [aod, (j.aod || {})[t]]]) o[t] = v && known(v) ? v : null;
+  }
+}
+const changed = () => { save(); show(); };
+
+async function init() {
+  cfg = await (await fetch('assets/config.json')).json();
+  for (const t in cfg.models) model[t] = Object.keys(cfg.models[t])[0];
+  restore();
+  art = cfg.arts.find(here).id;
+  $('arts').innerHTML = cfg.arts.map(a => `<button data-a="${a.id}" title="${a.label}"><img src="assets/thumb/${a.id}.jpg" alt="${a.label}" loading="lazy"></button>`).join('');
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { stop(); ch = null; art = b.dataset.a; show(); });
+  $('targets').innerHTML = ['iphone', 'ipad'].filter(t => t in cfg.models).map(t => `<button data-t="${t}">${NAMES[t]}</button>`).join('');
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { stop(); target = b.dataset.t; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); });
+  if (cfg.chars.length) {
+    $('charBox').hidden = false;
+    $('chars').innerHTML = cfg.chars.map(c => `<button data-c="${c.id}" title="${c.name}"><img src="assets/thumb/ch_${c.id}.jpg" alt="${c.name}" loading="lazy"></button>`).join('');
+    document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { stop(); ch = ch === b.dataset.c ? null : b.dataset.c; $('swipe').value = 1; show(); });
+  }
+  await show();
+}
+
+// one tile = one place in the composition: empty (+ puts what is on screen there) or filled (click removes it)
+function tile(k, attr, mid) {       // mid = the centre position of the lock screen
+  return k ? `<button class="tile full${mid ? ' mid' : ''}" ${attr} title="${nameOf(k)} · 누르면 빠져요" aria-label="${nameOf(k)} 빼기"><img src="${thumbOf(k)}" alt="">${CLOSE}</button>`
+           : `<button class="tile${mid ? ' mid' : ''}" ${attr} title="지금 보는 것 넣기" aria-label="지금 보는 것 넣기">${PLUS}</button>`;
+}
+function marks() {
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === target));
+  document.querySelectorAll('[data-a]').forEach(b => {
+    b.classList.toggle('on', !ch && b.dataset.a === art);
+    b.hidden = !here(artOf(b.dataset.a));
+    const has = b.dataset.a in rects[target], dot = b.querySelector('.dot');
+    if (has && !dot) b.insertAdjacentHTML('beforeend', '<span class="dot" title="위치를 맞춘 그림"></span>'); if (!has && dot) dot.remove();
+  });
+  document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
+  const ms = cfg.models[target];
+  $('model').hidden = Object.keys(ms).length < 2;
+  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[target] ? 'selected' : ''}>${v} · ${k.replace('x', '×')}</option>`).join('');
+  $('artName').textContent = ch ? '' : nameOf(art);
+  $('charName').textContent = ch ? nameOf('ch:' + ch) : '';
+  // composition
+  const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
+  document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
+  $('textOn').checked = text[target];
+  const how = !F.length ? '비어 있음' : own ? '캐릭터 · 기울이면 눈을 떠요' : F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
+  $('roles').innerHTML =
+    `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles">` +
+    L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 2) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 2)).join('') +
+    `</div><div class="axis"><span>← 왼쪽 기울임</span><b>가운데</b><span>오른쪽 기울임 →</span></div></div>` +
+    `<div><div class="rl">밀어 올릴 때</div><div class="tiles">${tile(unlock[target], 'data-role="unlock"')}</div><div class="axis one">${unlock[target] ? nameOf(unlock[target]) : '안 씀'}</div></div>` +
+    `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles">${tile(aod[target], 'data-role="aod"')}</div><div class="axis one">${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}</div></div>`;
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const k = cur();
+    if (L.includes(k)) return status('이미 잠금화면에 들어 있어요');
+    if (isCh(k)) {       // a character goes to the centre and has the lock screen to itself
+      if (F.length) return status('캐릭터는 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
+      if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 캐릭터가 있어요. 먼저 빼 주세요');
+      L[2] = k;
+    } else L[+b.dataset.add] = k;
+    status(''); changed();
+  });
+  document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
+    const o = b.dataset.role === 'aod' ? aod : unlock;
+    if (!o[target] && clash(cur(), false)) return status('잠금화면에 캐릭터가 있으면 다른 캐릭터는 넣을 수 없어요');
+    o[target] = o[target] ? null : cur(); status(''); changed();
+  });
+  // which view controls apply to what is on screen
+  const edit = !ch && !playing;
+  $('zoomBox').hidden = $('reset').hidden = $('grid').hidden = !edit;
+  $('swipeBox').hidden = !(playing ? unlock[target] && !aodView : ch);
+  $('swipeLabel').textContent = playing ? '밀어 올리기' : '컷인 진행';
+  $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
+  $('aodView').hidden = !playing; $('aodView').classList.toggle('on', aodView);
+  $('play').textContent = playing ? '미리보기 끝' : '미리보기'; $('play').classList.toggle('on', playing);
+  $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
+  cv.classList.toggle('fixed', !edit);
+  $('png').disabled = $('tendies').disabled = busy;
+  $('what').textContent = playing ? (aodView ? '미리보기 · 꺼진 화면' : '미리보기 · 잠금화면') : nameOf(cur());
+}
+
+// ---- loading
+// A character on this device: its scenes (assets/char/<id>/<ph|pad>.json) and their pictures
+function character(id) {
+  const key = target + id;
+  if (!chars.has(key)) {
+    const e = { data: null };
+    e.ready = (async () => {
+      const j = await (await fetch(`assets/char/${id}/${target === 'iphone' ? 'ph' : 'pad'}.json`)).json();
+      const files = new Set([j.closed, j.open, ...[j.tilt, j.cutin].flatMap(f => Object.values(f.assets).map(a => a[0]))]);
+      const im = new Map(await Promise.all([...files].map(async f => [f, await load('assets/char/' + f)])));
+      const scene = f => ({ layers: parseLayers(f.layers), bind: bindings(f.props, f.parallax),
+        image: n => { const a = f.assets[n]; return a ? { img: im.get(a[0]), crop: a[1] } : null; } });
+      return e.data = { j, image: f => im.get(f), tilt: scene(j.tilt), cutin: scene(j.cutin) };
+    })();
+    e.ready.catch(() => chars.delete(key));
+    chars.set(key, e);
+  }
+  return chars.get(key).ready;
+}
+async function need(k) {     // load whatever a key needs to be drawn
+  if (!k) return;
+  if (isCh(k)) await character(k.slice(3));
+  else if (!imgs[k]) imgs[k] = await load(`assets/art/${k}.webp`);
+}
+const ovUrl = kind => `assets/text/${kind}_${target}_${model[target]}.png`;
+
+let token = 0;
+async function show() {
+  const my = ++token; marks();
+  const [W, H] = size(), p = Math.min(1, 1400 / Math.max(W, H)), k = target + model[target];
+  const keys = [art, cur(), ...lens[target], unlock[target], aod[target]];
+  try {
+    if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
+    if (keys.some(q => q && (isCh(q) ? !(chars.get(target + chOf(q)) || {}).data : !imgs[q]))) status('불러오는 중...', true);
+    await Promise.all(keys.map(need));
+  } catch (e) { return status(e.message); }
+  if (my !== token) return;
+  if (loading) status('');
+  // characters are heavy (each ~100 MB decoded): keep only the ones on screen or in the composition
+  const keep = new Set(keys.filter(isCh).map(q => target + chOf(q)));
+  for (const q of chars.keys()) if (!keep.has(q)) chars.delete(q);
+  cv.width = Math.round(W * p); cv.height = Math.round(H * p); draw();
+}
+
+// same rule as make_new.fit: keep centre and height, force the canvas aspect, stay inside the picture
+function fit(r, id = art) {
+  const [W, H] = size(), im = imgs[id], ar = W / H, hMax = Math.min(im.height, im.width / ar);
+  if (!r) return [(im.width - hMax * ar) / 2, (im.height - hMax) / 2, hMax * ar, hMax];
+  const cx = r[0] + r[2] / 2, h = Math.min(Math.max(r[3], hMax / 3), hMax), w = h * ar;
+  return [Math.min(Math.max(cx - w / 2, 0), im.width - w), Math.min(Math.max(r[1], 0), im.height - h), w, h];
+}
+const R = (id = art) => fit(rects[target][id], id);
+function setR(r) { rects[target][art] = fit(r).map(v => Math.round(v * 10) / 10); save(); marks(); draw(); }
+const hMax = () => { const [W, H] = size(), im = imgs[art]; return Math.min(im.height, im.width * H / W); };
+
+// ---- drawing. V = { ctx, w, h }: the preview canvas, or a full-size one when exporting
+// where a character scene (points, y up) sits on V: its visible band covers the canvas
+function sceneAt(V, j) {
+  const [x0, y0, x1, y1] = new Dev(target, model[target], cfg).band, s = Math.max(V.w / (x1 - x0), V.h / (y1 - y0));
+  return { H: j.H, s, ox: (V.w - j.W * s) / 2, oy: (V.h - j.H * s) / 2 };
+}
+function flat(V, c, closed) {            // the character's eyes-closed / eyes-open still
+  const o = sceneAt(V, c.j); V.ctx.drawImage(c.image(closed ? c.j.closed : c.j.open), o.ox, o.oy, c.j.W * o.s, c.j.H * o.s);
+}
+const cutin = (V, c, u) => render(V.ctx, c.cutin.layers, c.cutin.bind, c.cutin.image, { ...sceneAt(V, c.j), u });
+const tilted = (V, c, t) => render(V.ctx, c.tilt.layers, c.tilt.bind, c.tilt.image, { ...sceneAt(V, c.j), tilt: [t, 0] });
+function still(V, k, closed = false, alpha = 1) {      // a picture at its saved position, or a character's still
+  V.ctx.globalAlpha = alpha;
+  if (isCh(k)) flat(V, C(k), closed);
+  else { const r = R(k); V.ctx.drawImage(imgs[k], r[0], r[1], r[2], r[3], 0, 0, V.w, V.h); }
+  V.ctx.globalAlpha = 1;
+}
+function mask(o, w, h) {                 // plain text alpha at this size (kept for the preview size only)
+  if (o.masks.w === w && o.masks.h === h) return o.masks.m;
+  const c = canvas(w, h), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(o.ova, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4];
+  if (w === cv.width && h === cv.height) o.masks = { w, h, m };
+  return m;
+}
+// fixed text baked into picture k; 'auto' pictures get navy over light / white over dark and no shadow
+function words(V, k) {
+  if (!text[target]) return;
+  const o = ovs[target + model[target]];
+  if (!k || isCh(k) || !artOf(k).auto) return V.ctx.drawImage(o.ov, 0, 0, V.w, V.h);
+  const id = V.ctx.getImageData(0, 0, V.w, V.h), d = id.data, m = mask(o, V.w, V.h);
+  for (let i = 0; i < m.length; i++) {
+    if (!m[i]) continue;
+    const a = m[i] / 255, p = i * 4, lum = (d[p] + d[p + 1] + d[p + 2]) / 3, t = Math.min(Math.max((lum - 110) / 40, 0), 1);
+    for (let c = 0; c < 3; c++) d[p + c] = d[p + c] * (1 - a) + (NAVY[c] * t + WHITE[c] * (1 - t)) * a;
+  }
+  V.ctx.putImageData(id, 0, 0);
+}
+function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right), as the wallpaper file does it
+  const F = filled(), n = F.length, ctx = V.ctx;
+  if (!n) return isCh(cur()) ? (flat(V, C(cur()), true), cutin(V, C(cur()), CH_OPEN)) : still(V, cur());
+  if (n === 1) return isCh(F[0].k) ? tilted(V, C(F[0].k), t) : still(V, F[0].k);    // a character: eyes closed at rest, tilting opens them, then the cut-in
+  // same switch points and strip width as caml.js bounds() / lens(): every position owns an equal stretch of tilt
+  // around its own place, strips wipe to the next entry
+  const wd = 2 / (2 * Math.max(...F.map(f => Math.abs(f.p)), 1) + 1), S = Math.min(0.2, 0.375 * wd), B = F.slice(1).map((f, j) => (F[j].p + f.p) / 2 * wd);
+  let i = 0; while (i < n - 2 && t > B[i] + S / 2) i++;
+  const f = Math.min(Math.max((t - (B[i] - S / 2)) / S, 0), 1);
+  still(V, f < 1 ? F[i].k : F[i + 1].k);
+  if (f > 0 && f < 1) {
+    const pt = target === 'iphone' ? cfg.phone[0] : cfg.ipad_s, lw = Math.max(target === 'iphone' ? 6 : 16, Math.ceil(pt * (n - 1) / cfg.strips)) * V.w / pt;
+    ctx.save(); ctx.beginPath();
+    for (let x = 0; x < V.w; x += lw) ctx.rect(x, 0, lw * f, V.h);
+    ctx.clip(); still(V, F[i + 1].k); ctx.restore();
+  }
+}
+// S = { playing, aodView, p: swipe / cut-in progress, tilt, grid, chrome, preview: on the screen, not an export }
+function paint(V, S) {
+  const ctx = V.ctx; ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, V.w, V.h);
+  if (S.playing && S.aodView) {       // iOS dims the always-on display itself; the dark veil only hints at that
+    const k = aod[target];
+    if (k) { still(V, k, true); if (!isCh(k)) words(V, k); }           // its own opaque picture (text baked into pictures)
+    else { lockScreen(V, 0); words(V, null); }                          // none: the lock screen as it rests
+    if (S.preview) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, V.w, V.h); }
+  } else if (S.playing) {
+    lockScreen(V, S.tilt); words(V, null);                              // the text is one layer above the lock screen
+    const k = unlock[target];          // swiping up: the unlock entry fades in over the first fade_in of the swipe
+    if (k && S.p > 0) isCh(k) ? cutin(V, C(k), S.p) : still(V, k, false, Math.min(S.p / cfg.fade_in, 1));
+  } else if (ch) { flat(V, C('ch:' + ch), true); cutin(V, C('ch:' + ch), S.p); }
+  else { still(V, art); words(V, art); }
+  if (S.grid) {
+    ctx.strokeStyle = 'rgba(255,80,80,.5)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (const f of [1 / 3, 1 / 2, 2 / 3]) { ctx.moveTo(V.w * f, 0); ctx.lineTo(V.w * f, V.h); ctx.moveTo(0, V.h * f); ctx.lineTo(V.w, V.h * f); }
+    ctx.stroke();
+  }
+  if (S.chrome) device(V, S);
+}
+const state = () => ({ playing, aodView, p: +$('swipe').value, tilt: +$('tilt').value, grid, chrome, preview: true });
+function draw() {
+  paint(view(cv), state());
+  const z = hMax() / R()[3];
+  $('zoom').value = z; $('zv').textContent = z.toFixed(2) + '×'; $('sv').textContent = Math.round(+$('swipe').value * 100) + '%';
+}
+
+// What the real screen adds, for the preview only (never in the exported pictures): rounded screen corners,
+// Dynamic Island (notch on the 12-14), lock-screen date/clock, flashlight/camera buttons, home indicator.
+// Sizes are in points (px / 3 on iPhone, px / 2 on iPad), from the 393x852pt iPhone 15 Pro lock screen; approximate.
+function device(V, S) {
+  const [W] = size(), phone = target === 'iphone', k = phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
+  const box = (x, y, bw, bh, r) => { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, r); ctx.fill(); };
+  if (phone) {
+    const lock = S.playing && !S.aodView && unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : 1;      // lock-screen items leave as you swipe up
+    if (lock > 0) {
+      const now = new Date();
+      ctx.globalAlpha = lock * (S.playing && S.aodView ? 0.6 : 0.95); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `600 ${22 * pt}px system-ui, sans-serif`;
+      ctx.fillText(now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }), cx, 100 * pt);
+      ctx.font = `600 ${96 * pt}px system-ui, sans-serif`;
+      ctx.fillText(now.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: false }), cx, 170 * pt);
+      if (!(S.playing && S.aodView)) {
+        ctx.globalAlpha = lock * 0.5; ctx.fillStyle = '#1c1c1e';
+        for (const x of [71 * pt, w - 71 * pt]) { ctx.beginPath(); ctx.arc(x, h - 71 * pt, 25 * pt, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = '#000';
+    if (W === 1170) box(cx - 81 * pt, -20 * pt, 162 * pt, 53 * pt, 20 * pt);      // notch
+    else box(cx - 63 * pt, 11 * pt, 126 * pt, 37 * pt, 18.5 * pt);                 // Dynamic Island
+  }
+  ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; box(cx - 70 * pt * (phone ? 1 : 2), h - 13 * pt, 140 * pt * (phone ? 1 : 2), 5 * pt, 2.5 * pt); ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (phone ? 55 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---- moving the picture (only while a picture is on screen)
+let drag = null;
+const editing = () => !ch && !playing;
+cv.onpointerdown = e => { if (!editing()) return; drag = { x: e.clientX, y: e.clientY, r: R() }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); };
+cv.onpointermove = e => {
+  if (playing && !aodView) { const b = cv.getBoundingClientRect(); $('tilt').value = (e.clientX - b.left) / b.width * 2 - 1; return draw(); }
+  if (!drag) return; const s = drag.r[2] / cv.getBoundingClientRect().width; setR([drag.r[0] - (e.clientX - drag.x) * s, drag.r[1] - (e.clientY - drag.y) * s, drag.r[2], drag.r[3]]);
+};
+cv.onpointerup = cv.onpointercancel = () => { drag = null; cv.classList.remove('drag'); };
+function zoomAt(z, fx = 0.5, fy = 0.5) {   // keep the point at (fx, fy) of the canvas where it is
+  const r = R(), [W, H] = size(), h = hMax() / Math.min(Math.max(z, 1), 3), w = h * W / H;
+  setR([r[0] + (r[2] - w) * fx, r[1] + (r[3] - h) * fy, w, h]);
+}
+cv.onwheel = e => { e.preventDefault(); if (!editing()) return; const b = cv.getBoundingClientRect(); zoomAt(hMax() / R()[3] * Math.exp(-e.deltaY * 0.0015), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); };
+$('zoom').oninput = e => zoomAt(+e.target.value);
+$('swipe').oninput = $('tilt').oninput = draw;
+$('reset').onclick = () => { delete rects[target][art]; save(); marks(); draw(); };
+$('grid').onclick = () => { grid = !grid; marks(); draw(); };
+$('chrome').onclick = () => { chrome = !chrome; marks(); draw(); };
+$('model').onchange = e => { model[target] = e.target.value; changed(); };
+addEventListener('keydown', e => {
+  const s = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+  if (!d || !editing() || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  e.preventDefault(); const r = R(); setR([r[0] + d[0], r[1] + d[1], r[2], r[3]]);
+});
+
+// ---- composition preview
+function stop() { playing = aodView = false; $('swipe').value = 0; }
+$('textOn').onchange = e => { text[target] = e.target.checked; save(); draw(); };
+$('play').onclick = () => { if (playing) stop(); else { playing = true; aodView = false; $('swipe').value = 0; $('tilt').value = 0; } show(); };
+$('aodView').onclick = () => { aodView = !aodView; show(); };
+
+// ---- exporting
+let loading = false;
+let hide;
+function status(t, isLoading = false) {          // a finished message leaves by itself
+  $('status').textContent = t; $('status').hidden = !t; loading = isLoading;
+  clearTimeout(hide); if (t && !isLoading && !busy) hide = setTimeout(() => status(''), 6000);
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function working(fn) {
+  if (busy) return; busy = true; marks();
+  let said;
+  try { said = await fn(); } catch (e) { console.error(e); said = '실패: ' + e.message; }
+  busy = false; marks(); status(said || '');
+}
+// what is on screen as one picture at the device's resolution, without the device frame
+function picture() {
+  const c = canvas(...size()); paint(view(c), { ...state(), grid: false, chrome: false, preview: false }); return c;
+}
+$('png').onclick = () => working(async () => {
+  const c = picture(), blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  const what = playing ? (aodView ? 'aod' : 'lock') : cur().replace('ch:', '');
+  download(blob, `astrae_${target}_${model[target]}_${what}.png`);
+  return `PNG를 저장했어요 · ${c.width}×${c.height}`;
+});
+// the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
+async function build(variant = $('ios').value) {
+  const F = filled();
+  if (!F.length) throw new Error('잠금화면에 한 장은 넣어 주세요');
+  status('만드는 중...');
+  tpl = tpl || await (await fetch('assets/template.json')).json();
+  const made = await assemble({
+    cfg, target, model: model[target], lock: F.map(f => ({ pos: f.p, k: f.k })), unlock: unlock[target], aod: aod[target], text: text[target],
+    picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
+    character: async id => { await need('ch:' + id); return C('ch:' + id); },
+    textPng: async () => new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer()),
+  });
+  return { ...made, ...await pack(made.doc, made.caml, made.dev, cfg, tpl, variant, t => status('만드는 중... ' + t)) };
+}
+$('tendies').onclick = () => working(async () => {
+  const out = await build();
+  download(out.blob, `astrae_${target}_${$('ios').value}.tendies`);
+  return `배경화면 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
+});
+
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', $('topbar').offsetHeight + 'px')).observe($('topbar'));
+// for checking the result against the Python tool (README "확인"): the assembled file, its layout, a rendering of its CAML
+window.astrae = {
+  build, picture, layout: () => JSON.parse(localStorage.getItem(KEY)),
+  simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas
+    const s = parseCaml(caml), c = canvas(Math.round(s.W * o.scale), Math.round(s.H * o.scale)), x = c.getContext('2d');
+    render(x, s.layers, s.bind, n => images[n] ? { img: images[n] } : null, { H: s.H, s: o.scale, ox: 0, oy: 0, ...o });
+    return c;
+  },
+};
+init();
