@@ -109,7 +109,9 @@ python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.te
 3. 올리기: `npx wrangler pages deploy site --project-name astrae-wallpaper`
    - `*.pages.dev` 주소가 나온다. 여기서 먼저 열어 본다.
 4. 서브도메인 붙이기: Cloudflare 대시보드 → Workers & Pages → astrae-wallpaper → Custom domains → 원하는 주소(예: `astrae.dxsworks.com`) 입력. CNAME이 자동으로 생긴다.
-5. `site/index.html` 아래쪽의 삭제 요청 연락처를 채웠는지 확인한다.
+5. `site/index.html` 아래쪽의 삭제 요청 연락처(지금은 Gmail 주소)가 맞는지 확인한다.
+
+Railway에도 올릴 수 있다. 다만 정적 파일을 내줄 서버(Caddy 등)를 서비스로 하나 더 띄워야 하고, 그림 108MB를 저장소나 이미지에 넣어야 하고, 켜 둔 만큼 사용료가 나간다. 서브도메인은 Railway가 알려 주는 주소로 Cloudflare에 CNAME을 직접 추가한다.
 
 Pages 무료 한도는 파일 2만 개, 파일 하나에 25MiB다(올리기 전에 Cloudflare 문서에서 한 번 더 확인). 지금은 475개, 최대 9.3MB라 걸리지 않는다.
 
