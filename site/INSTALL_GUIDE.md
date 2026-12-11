@@ -120,7 +120,7 @@ Apply는 고를 수 있는 목록에 넣어 줄 뿐이에요. 누를 때마다 �
 python -m pip install -q --disable-pip-version-check pymobiledevice3; 'PosterBoard','mobilephone' | % { @{PosterBoard='PosterBoard'; mobilephone='Phone'}[$_] + ': ' + (python -m pymobiledevice3 apps query com.apple.$_ | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value }
 ```
 
-`PosterBoard:`와 `Phone:` 두 줄이 나와요. 값을 Erosion의 같은 이름 칸에 그대로 넣어요(대문자와 `-`까지). 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.
+`PosterBoard:`와 `Phone:` 두 줄이 나와요. **PosterBoard** 값만 넣으면 돼요(대문자와 `-`까지 그대로). **Phone** 값은 "one or more tweaks" 문구를 없애고 싶을 때만 넣어요. 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.
 
 | 증상 | 해결 |
 |---|---|

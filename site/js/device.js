@@ -116,7 +116,7 @@ function web() {
       step(null, '개발자 모드 켜기', '<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>') +
       step(null, '배경화면 옮기고 적용하기', MOVE) +
       step(null, 'Custom Wallpapers가 회색이면',
-        `<p>Erosion → 톱니바퀴 → Container Hashes에서 Fetch를 눌러도 칸이 비어 있으면, 기기를 USB로 연결하고 PowerShell에서 아래 한 줄을 실행해요. 나온 두 값을 같은 이름 칸에 넣어요.</p>
+        `<p>Erosion → 톱니바퀴 → Container Hashes에서 Fetch를 눌러도 칸이 비어 있으면, 기기를 USB로 연결하고 PowerShell에서 아래 한 줄을 실행해요. 나온 PosterBoard 값을 PosterBoard 칸에 넣으면 돼요. Phone 칸은 비워 둬도 돼요.</p>
          <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div>`) +
       `<li class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</li>`;
   $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><ul>${h}</ul>`;
