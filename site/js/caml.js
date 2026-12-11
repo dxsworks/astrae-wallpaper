@@ -182,6 +182,11 @@ export function lens(d, dev, frames, pos, cfg) {
     const f = frames[j];
     if (!f.frames) return [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.png`, png(f)) })];
     const anim = d.frames(`lens_${j}`, f), still = [];
+    if (f.rect) {                                                      // inside a still: that still, the frames on their rectangle
+      const [x0, y0, x1, y1] = dev.band, bw = x1 - x0, bh = y1 - y0, [rx, ry, rw, rh] = f.rect;
+      return [d.layer(`${nm} Still`, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(f.first))) }),
+        d.layer(nm, rw * bw, rh * bh, x0 + (rx + rw / 2) * bw, y1 - (ry + rh / 2) * bh, { img: anim.srcs[0], anim })];      // layer y runs up
+    }
     if (dev.band[1] > 0) still.push(d.layer(`${nm} Fill`, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(f.first))) }));
     return [...still, dev.bandLayer(d, nm, anim.srcs[0], { anim })];
   };

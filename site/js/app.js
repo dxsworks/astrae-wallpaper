@@ -78,9 +78,13 @@ async function init() {
   for (const t in cfg.models) model[t] = Object.keys(cfg.models[t])[0];
   for (const p of await mine.list()) cfg.arts.push(own(p));
   // moving pictures (vt.js): placed like pictures, loop in the preview and in the wallpaper file
+  // On a phone, where a still has a portrait version that holds the landscape picture (bg, extended up and down), the
+  // moving picture plays inside that still at `at` (tools/match_vt.py); the landscape one stays for the iPad.
   for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))
-    cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`,
-      fx: (cfg.arts.find(a => a.id === 'vt' + v.id.slice(-2)) || {}).fx });       // same focus as its still picture (vt16 for vt30016)
+    if (v.bg && artOf(v.bg)) cfg.arts.push(
+      { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx },
+      { id: v.id + 'v', label: v.label, vt: v.id, bg: v.bg, at: v.at, thumb: `assets/thumb/${v.bg}.jpg`, only: 'iphone' });
+    else cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, fx: (artOf(v.still) || {}).fx });
   restore();
   art = cfg.arts.find(here).id;
   arts();
@@ -220,7 +224,8 @@ async function need(k) {     // load whatever a key needs to be drawn
   if (isCh(k)) await character(k.slice(3));
   else if (!imgs[k]) {
     const a = artOf(k) || {};
-    if (a.vt) { const v = await vt.load(a.vt); imgs[k] = { width: v.w, height: v.h, vt: v }; }      // size is all fit() needs
+    if (a.bg) { const [v, im] = await Promise.all([vt.load(a.vt), load(`assets/art/${a.bg}.webp`)]); imgs[k] = { width: im.width, height: im.height, vt: v, bg: im, at: a.at }; }
+    else if (a.vt) { const v = await vt.load(a.vt); imgs[k] = { width: v.w, height: v.h, vt: v }; }      // size is all fit() needs
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
 }
@@ -291,7 +296,10 @@ const tilted = (V, c, t) => render(V.ctx, c.tilt.layers, c.tilt.bind, c.tilt.ima
 function still(V, k, closed = false, alpha = 1) {      // a picture at its saved position, or a character's still
   V.ctx.globalAlpha = alpha;
   if (isCh(k)) flat(V, C(k), closed);
-  else if (imgs[k].vt) { const v = imgs[k].vt; vt.draw(v, V.ctx.canvas === cv && v.live || vt.rest(v), V, R(k), alpha); }   // a file gets the loop's first pose
+  else if (imgs[k].vt) {                                // a file gets the loop's first pose
+    const I = imgs[k], v = I.vt, pl = V.ctx.canvas === cv && v.live || vt.rest(v);
+    I.bg ? vt.drawOver(v, pl, V, R(k), I.bg, I.at) : vt.draw(v, pl, V, R(k), alpha);
+  }
   else { const r = R(k); V.ctx.drawImage(imgs[k], r[0], r[1], r[2], r[3], 0, 0, V.w, V.h); }
   V.ctx.globalAlpha = 1;
 }
@@ -477,16 +485,27 @@ function count(kind, roles) {
 async function frames(k, dev) {
   if (!(artOf(k) || {}).vt) return null;
   await need(k);
-  const v = imgs[k].vt, n = Math.min(Math.round(v.dur * vt.FPS), vt.MAX), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
-  let first;
+  const I = imgs[k], v = I.vt, n = Math.min(Math.round(v.dur * vt.FPS), vt.MAX), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
+  // inside a still (bg): frames hold only the moving picture's rectangle on screen, already blended into the still,
+  // so they sit seamlessly on a still of the whole screen; rect = that rectangle as fractions of the screen
+  let first, rect, crop;
   for (let i = 0; i < n; i++) {
-    vt.draw(v, pl, V, r);
+    let pic = V.ctx.canvas;
+    if (I.bg) {
+      const [x, y, w, h] = vt.drawOver(v, pl, V, r, I.bg, I.at);
+      if (!i) {
+        const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(V.w, Math.ceil(x + w)), y1 = Math.min(V.h, Math.ceil(y + h));
+        rect = [x0 / V.w, y0 / V.h, (x1 - x0) / V.w, (y1 - y0) / V.h];
+        const s = dev.size[0] / V.w; crop = [x0, y0, x1 - x0, y1 - y0, Math.round((x1 - x0) * s), Math.round((y1 - y0) * s)];
+      }
+      pic = canvas(crop[4], crop[5]); pic.getContext('2d').drawImage(V.ctx.canvas, crop[0], crop[1], crop[2], crop[3], 0, 0, crop[4], crop[5]);
+    } else { vt.draw(v, pl, V, r); pic = dev.bandPicture(pic); }
     if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); }
-    const b = await new Promise(ok => dev.bandPicture(V.ctx.canvas).toBlob(ok, 'image/jpeg', 0.88));
+    const b = await new Promise(ok => pic.toBlob(ok, 'image/jpeg', 0.88));
     out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
     if (i % 10 === 0) status(`만드는 중... 움직이는 그림 ${i} / ${n}`);
   }
-  return { frames: out, dur: v.dur, first };
+  return { frames: out, dur: v.dur, first, rect };
 }
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
 async function build(variant = $('ios').value) {

@@ -3,7 +3,7 @@
     python tools/fetch_vt.py [VT30016 ...]      (default: every VT3xxxx set in the viewer's manifest)
 
 What lands in site/assets/vt/ (git-ignored like the rest of assets/):
-    list.json                    [{"id": "vt30016", "label": "VT30016"}], in label order
+    list.json                    [{"id": "vt30016", "label": "VT30016"}], in label order (tools/match_vt.py adds still/bg/at)
     <id>/skeleton.skel, .atlas   the Spine 4.2 data as the viewer serves it; atlas pages renamed to .webp
     <id>/*.webp                  atlas pages, lossy WebP q92 with alpha (the PNGs are 2048 px and 4-8 MB each)
     <id>/thumb.jpg               the viewer's own thumbnail
@@ -39,7 +39,8 @@ def main(only):
             Image.open(io.BytesIO(get(base + page + '.png'))).save(os.path.join(d, page + '.webp'), 'WEBP', quality=92, method=6)
         open(os.path.join(d, 'skeleton.atlas'), 'w', encoding='utf-8', newline='\n').write(re.sub(r'^(\S+)\.png(\s*)$', r'\1.webp\2', atlas, flags=re.M))
         Image.open(io.BytesIO(get(BASE + s['thumbnail']))).convert('RGB').save(os.path.join(d, 'thumb.jpg'), quality=88)
-        lst = [e for e in lst if e['id'] != vid] + [{'id': vid, 'label': label}]
+        old = next((e for e in lst if e['id'] == vid), {})               # keeps what tools/match_vt.py added
+        lst = [e for e in lst if e['id'] != vid] + [{**old, 'id': vid, 'label': label}]
         mb = sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d)) / 1e6
         print(f'{label}: {mb:.1f} MB')
     json.dump(sorted(lst, key=lambda e: e['id']), open(os.path.join(OUT, 'list.json'), 'w', encoding='utf-8'), indent=1)
