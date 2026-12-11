@@ -49,7 +49,7 @@ function getting() {
 function steps() {
   const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS';
   let h = step(true, `${esc(d.name || d.type)} · ${kind} ${esc(d.version)}`);
-  if (d.file === null) return h + step(false, '움직이는 배경화면을 넣을 수 없어요', '<p>27.3 이상은 방법이 없어요. PNG 저장으로 그림 한 장을 쓰세요.</p>');
+  if (d.file === null) return h + step(false, '움직이는 배경화면을 넣을 수 없어요', '<p>27.3 이상은 방법이 없어요.</p>');
   if (d.file === 'ios26') return h + step(false, 'Nugget으로 넣어요', '<p>iOS 26 이하용 파일로 만들었는지 확인하고, 적용 가이드 4장을 따라 하세요.</p>');
   h += step(!!d.erosion, 'Erosion 설치', getting());
   h += step(d.devmode, '개발자 모드 켜기',

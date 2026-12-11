@@ -11,7 +11,7 @@ import argparse, os, re, shutil, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(HERE, 'site')
 
-STEP5 = '''5. **배경화면 파일 만들기** 왼쪽에서 기기의 iOS 버전을 고르고 버튼을 눌러요. 27.0 ~ 27.2.1이면 **iOS 27**, 26 이하면 **iOS 26 이하**예요.
+STEP5 = '''5. **배경화면 파일 만들기** 왼쪽에서 기기의 iOS 버전을 고르고 버튼을 눌러요. 27.0 ~ 27.2.1이면 **iOS 27.0 ~ 27.2.1**, 17 ~ 26.7이면 **iOS 17 ~ 26.7**이에요.
    ![버전 고르고 배경화면 파일 만들기](guide/export.png)
 
 다 되면 `astrae_<기기>_ios27.tendies`(또는 `_ios26`) 파일이 다운로드 폴더에 받아져요. 보통 몇 초 걸려요.
@@ -22,7 +22,7 @@ STUCK = '''<details><summary>툴에서 막힐 때</summary>
 | 증상 | 해결 |
 |---|---|
 | 버튼을 눌러도 파일이 안 생겨요 | 잠금화면 칸에 한 장은 있어야 해요. 구성은 기기마다 따로예요. 아이패드용은 기기를 아이패드로 두고 칸을 채워요 |
-| 27.3 이상이에요 | 움직이는 배경화면은 넣을 방법이 없어요. 5장을 써요 |
+| 27.3 이상이에요 | 움직이는 배경화면은 넣을 방법이 없어요 |
 | 그림이 흐려요 | 화면보다 작은 그림은 늘려서 넣어요. 많이 확대한 그림일수록 흐려져요 |
 | 꺼진 화면 칸이 안 보여요 | 아이패드에는 꺼진 화면 표시가 없어서 숨겨요 |
 | 다른 캐릭터가 안 들어가요 | 잠금화면에 캐릭터를 넣으면 그 캐릭터 전용이 돼요. 먼저 넣은 캐릭터를 빼요 |
@@ -33,13 +33,13 @@ STUCK = '''<details><summary>툴에서 막힐 때</summary>
 
 </details>
 '''
-ONE = ('1. [구성 툴](./)에서 기기와 기종을 고르고, 그림을 골라 위치를 맞춘 뒤 **PNG 저장**을 눌러요. '
-       '지금 보이는 화면이 기기 해상도의 그림 한 장으로 받아져요. 기기 테두리와 시계는 빠져요.\n')
 SWAPS = [                                           # (pattern, replacement): places that name the local folders
     (r'개인 배경화면으로만 쓰세요\.', '이 사이트는 비영리 팬 제작물이에요. 개인 배경화면으로만 쓰세요.'),
     (r' [^.\n]*(고쳐|추가해) 주세요\.', ' 버전에 따라 화면이 다를 수 있어요.'),
     (r'이 툴의 `ios27` 파일이', '원본 툴의 iOS 27용 파일(이 사이트가 만드는 파일과 구조가 같아요)이'),   # tested before this site
     (r'^- 캐릭터 컷인이 다 나온 뒤에도[^\n]*\n', ''),          # the local tool's idle motion, not in this site yet
+    (r' → 5장 \|', ' |'), (r' 안 되면 5장을 써요', ''), (r' \*\*미리보기\*\*로 움직임을 확인할 수 있어요\.', ''),   # no PNG / preview button here
+    (r'미리보기와 같게', '툴 화면과 같게'),
     (r'`ios27`', 'iOS 27용'), (r'`ios26`', 'iOS 26 이하용'),      # the two output folders / files
 ]
 FETCH = '방법 2. 칸이 그대로 비어 있으면 컴퓨터에서 값을 읽어 넣어요. 기기를 연결하고 잠금을 푼 뒤 PowerShell에서 차례로 실행해요.\n\n```powershell\npython -m pip install pymobiledevice3\n```\n\n```powershell\npython -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String \'"Container"\'\n```\n\n나온 줄 끝의 `/Application/` 뒤 36글자를 **PosterBoard** 칸에 그대로 넣어요(대문자와 `-`까지). 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.\n\n| 증상 | 해결 |\n|---|---|\n| `... is not on PATH` 경고가 나와요 | 무시해도 돼요 |\n| 둘째 줄이 아무것도 안 나와요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌러요 |\n| "one or more tweaks" 문구를 없애고 싶어요 | `com.apple.PosterBoard`를 `com.apple.mobilephone`으로 바꿔 읽은 값을 **Phone** 칸에 넣어요 |\n'     # section 3, way 2: the plain pymobiledevice3 commands (device_setup.py is the local tool's)
@@ -65,7 +65,8 @@ def adapt(g):
     g = edit(g, 2, r'^5\. .*?(?=^<details>)', STEP5)
     g = edit(g, 2, r'^<details><summary>툴에서 막힐 때</summary>.*?^</details>\n', STUCK)
     g = edit(g, 3, r'^방법 2\. .*?(?=^\n</details>)', FETCH)
-    g = edit(g, 5, r'^1\. .*?(?=^2\. )', ONE)
+    a, b = section(g, 5); g = g[:a] + g[b:]                      # one picture (PNG): this site has no PNG export
+    g = g.replace('\n## 6. ', '\n## 5. ')
     for pat, rep in SWAPS: g = re.sub(pat, rep, g, flags=re.M)
     return g
 

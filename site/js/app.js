@@ -134,10 +134,9 @@ function marks() {
   $('swipeLabel').textContent = playing ? '밀어 올리기' : '컷인 진행';
   $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
   $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
-  $('play').textContent = playing ? '미리보기 끝' : '미리보기'; $('play').classList.toggle('on', playing);
   $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
   cv.classList.toggle('fixed', !edit);
-  $('png').disabled = $('tendies').disabled = busy;
+  $('tendies').disabled = busy;
   $('what').textContent = playing ? (aodView ? '미리보기 · 꺼진 화면' : '미리보기 · 잠금화면') : '';
 }
 
@@ -342,7 +341,6 @@ addEventListener('keydown', e => {
 // ---- composition preview
 function stop() { playing = aodView = false; $('swipe').value = 0; }
 $('textOn').onchange = e => { text[target] = e.target.checked; save(); draw(); };
-$('play').onclick = () => { if (playing) stop(); else { playing = true; aodView = false; $('swipe').value = 0; $('tilt').value = 0; } show(); };
 $('aodView').onclick = () => { aodView = !aodView; show(); };
 
 // ---- exporting
@@ -371,13 +369,6 @@ function count(kind, roles) {
   const combo = kind === 'png' ? { png: roles.png, text: text[target] } : { lock: lens[target], unlock: unlock[target], aod: aod[target], ...(home[target] ? { home: home[target] } : {}), text: text[target] };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
-$('png').onclick = () => working(async () => {
-  const c = picture(), blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
-  const what = playing ? (aodView ? 'aod' : 'lock') : cur().replace('ch:', '');
-  download(blob, `astrae_${target}_${model[target]}_${what}.png`);
-  count('png', { png: playing ? (aodView && aod[target] ? [aod[target]] : filled().map(f => f.k)) : [cur()] });
-  return `PNG를 저장했어요 · ${c.width}×${c.height}`;
-});
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
 async function build(variant = $('ios').value) {
   const F = filled();
