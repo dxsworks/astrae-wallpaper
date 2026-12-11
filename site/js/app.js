@@ -72,6 +72,7 @@ function restore() {
     lens[t] = lens[t].map((k, i) => i !== 1 && k && (artOf(k) || {}).vt ? null : k);   // moving pictures only in the centre (side ones ran out of memory on an iPhone)
     for (const [o, v] of [[unlock, (j.unlock || {})[t]], [aod, (j.aod || {})[t]], [home, (j.home || {})[t]]]) o[t] = v && known(v) ? v : null;
     if (isCh(home[t])) home[t] = null;
+    if ((artOf(aod[t]) || {}).vt) aod[t] = null;                // the always-on display is one still picture
     const T = (j.text || {})[t];
     if (T === false) for (const k of [...lens[t], aod[t]]) if (k) text[t][k] = false;        // saved when it was one switch for all
     else if (T && typeof T === 'object') for (const k in T) if (T[k] === false && known(k)) text[t][k] = false;
@@ -187,7 +188,8 @@ function marks() {
   });
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const o = { aod, unlock, home }[b.dataset.role];
-    if (!o[target] && o === home && isCh(cur())) return status('홈 화면에는 그림만 넣을 수 있어요');
+    if (!o[target] && o === home && isCh(cur())) return status('홈 화면에는 일러스트와 애니메이션만 넣을 수 있어요');
+    if (!o[target] && o === aod && (artOf(cur()) || {}).vt) return status('애니메이션은 꺼진 화면(AOD)에 넣을 수 없어요. 꺼진 화면에서는 움직이지 않아요');
     if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('애니메이션은 밀어 올릴 때 칸에 넣을 수 없어요. 잠금화면 가운데 칸과 홈 화면에서 움직여요');
     if (!o[target] && clash(cur(), false)) return status('잠금화면에 영지선언이 있으면 다른 영지선언은 넣을 수 없어요');
     o[target] = o[target] ? null : cur(); status(''); changed();
