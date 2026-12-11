@@ -180,6 +180,7 @@ function marks() {
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const o = { aod, unlock, home }[b.dataset.role];
     if (!o[target] && o === home && isCh(cur())) return status('홈 화면에는 그림만 넣을 수 있어요');
+    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('움직이는 그림은 잠금화면 칸에서만 움직여요. 밀어 올릴 때에는 넣을 수 없어요');
     if (!o[target] && clash(cur(), false)) return status('잠금화면에 캐릭터가 있으면 다른 캐릭터는 넣을 수 없어요');
     o[target] = o[target] ? null : cur(); status(''); changed();
   });
