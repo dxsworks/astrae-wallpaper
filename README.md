@@ -1,4 +1,4 @@
-# Astrae Oratio 배경화면 구성
+# Astrae Wallpaper
 
 Astrae Oratio 그림과 캐릭터로 아이폰·아이패드 배경화면을 만드는 비영리 팬 제작 도구예요. 기울이면 그림이 바뀌고, 밀어 올리면 캐릭터가 나와요.
 
