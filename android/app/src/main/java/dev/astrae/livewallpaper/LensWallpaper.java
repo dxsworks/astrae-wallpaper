@@ -49,9 +49,9 @@ import java.util.List;
  * tool's build: `python make_new.py compose <target>`):
  *   lock screen  the lock pictures, switched by left/right tilt: the next picture crossfades in (the site's
  *                caml.js lens()/bounds()); the fixed text on top.
- *   home screen  manifest "home" picture, else the lock picture seen at rest; no tilt, no text.
+ *   home screen  manifest "home" picture, else the lock picture seen at rest (moving too, if it moves); no tilt, no text.
  *   moving       a lock picture with "anim" (the site's moving pictures) loops its JPEG frames over its rect while the
- *                lock screen shows, one decoded at a time (the frames are already blended into the still below them).
+ *                lock or home screen shows, one decoded at a time (the frames are already blended into the still below them).
  * Which of the two is showing comes from KeyguardManager.
  */
 public class LensWallpaper extends WallpaperService {
@@ -134,6 +134,7 @@ public class LensWallpaper extends WallpaperService {
         float s;                // tilt span of one switch
         Bitmap text, home;
         Anim[] anims;           // per lock picture: its loop, or null
+        Anim homeAnim;          // the home picture's loop, or null
     }
 
     /** A moving picture's loop: JPEG bytes, decoded one frame at a time into the same bitmap. */
@@ -191,6 +192,7 @@ public class LensWallpaper extends WallpaperService {
                 fade = to > fade ? Math.min(to, fade + d) : Math.max(to, fade - d);
                 draw();
                 if (fade != to && visible) main.postDelayed(this, 16);
+                else animate();                             // the screen now showing may move
             }
         };
 
@@ -198,7 +200,8 @@ public class LensWallpaper extends WallpaperService {
         final Runnable tick = new Runnable() {
             @Override
             public void run() {
-                if (!visible || fade >= 1 || scene == null || scene.anims == null) return;
+                Scene s = scene;
+                if (!visible || s == null || (fade < 1 ? s.anims == null : s.homeAnim == null)) return;
                 draw();
                 main.postDelayed(this, TICK_MS);
             }
@@ -278,7 +281,7 @@ public class LensWallpaper extends WallpaperService {
         void lockState(boolean animate) {
             locked = isPreview() || keyguard.isKeyguardLocked();
             sense(visible && locked);
-            if (visible && locked) animate();
+            if (visible) animate();
             main.removeCallbacks(fadeStep);
             if (animate && visible) {
                 fadeAt = SystemClock.uptimeMillis();
@@ -358,6 +361,11 @@ public class LensWallpaper extends WallpaperService {
             if (fade > 0) {
                 fadePaint.setAlpha(Math.round(fade * 255));
                 c.drawBitmap(s.home, 0, 0, fadePaint);
+                if (s.homeAnim != null) {
+                    smooth.setAlpha(fadePaint.getAlpha());
+                    c.drawBitmap(s.homeAnim.at(SystemClock.uptimeMillis()), null, s.homeAnim.dst, smooth);
+                    smooth.setAlpha(255);
+                }
             }
         }
 
@@ -431,22 +439,9 @@ public class LensWallpaper extends WallpaperService {
                 // moving pictures: their rect is in fractions of the picture (manifest size), placed as cover() places it
                 JSONArray size = man.optJSONArray("size");
                 for (int i = 0; i < n; i++) {
-                    JSONObject am = anim.get(i);
-                    if (am == null || size == null) continue;
+                    Anim a = anim(dir, anim.get(i), size, w, h);
+                    if (a == null) continue;
                     if (s.anims == null) s.anims = new Anim[n];
-                    Anim a = new Anim();
-                    JSONArray fs = am.getJSONArray("files"), r = am.getJSONArray("rect");
-                    a.jpg = new byte[fs.length()][];
-                    for (int k = 0; k < fs.length(); k++) {
-                        String name = fs.getString(k);
-                        if (!name.matches("[\\w.-]+")) throw new IOException("bad file name " + name);
-                        try (InputStream in = dir.open(name)) { a.jpg[k] = readAll(in); }
-                    }
-                    a.durMs = Math.max(1, Math.round(am.getDouble("dur") * 1000));
-                    float pw = (float) size.getDouble(0), ph = (float) size.getDouble(1), k = Math.max(w / pw, h / ph);
-                    float ox = (w - pw * k) / 2, oy = (h - ph * k) / 2;
-                    a.dst = new RectF(ox + (float) r.getDouble(0) * pw * k, oy + (float) r.getDouble(1) * ph * k,
-                            ox + (float) (r.getDouble(0) + r.getDouble(2)) * pw * k, oy + (float) (r.getDouble(1) + r.getDouble(3)) * ph * k);
                     s.anims[i] = a;
                 }
                 // bounds(pos)
@@ -458,10 +453,32 @@ public class LensWallpaper extends WallpaperService {
                 if (!man.isNull("text")) s.text = cover(dir, man.getString("text"), w, h);
                 String home = file(man, "home");   // the swipe-up entry is iOS only: the tool hides it for Android
                 s.home = home == null ? s.frames[centre] : cover(dir, home, w, h);
+                JSONObject ho = man.optJSONObject("home");
+                s.homeAnim = home == null ? (s.anims == null ? null : s.anims[centre]) : anim(dir, ho.optJSONObject("anim"), size, w, h);
                 Log.i(TAG, man.optString("target") + ": " + n + " lock pictures, home = " + (home == null ? files.get(centre) : home) + ", " + w + "x" + h);
                 return s;
             }
             throw new IllegalStateException("no composition with lock pictures");
+        }
+
+        /** A moving picture's loop from its manifest "anim"; rect is in fractions of the picture (manifest size), placed
+         *  as cover() places the picture. */
+        Anim anim(Src dir, JSONObject am, JSONArray size, int w, int h) throws Exception {
+            if (am == null || size == null) return null;
+            Anim a = new Anim();
+            JSONArray fs = am.getJSONArray("files"), r = am.getJSONArray("rect");
+            a.jpg = new byte[fs.length()][];
+            for (int k = 0; k < fs.length(); k++) {
+                String name = fs.getString(k);
+                if (!name.matches("[\\w.-]+")) throw new IOException("bad file name " + name);
+                try (InputStream in = dir.open(name)) { a.jpg[k] = readAll(in); }
+            }
+            a.durMs = Math.max(1, Math.round(am.getDouble("dur") * 1000));
+            float pw = (float) size.getDouble(0), ph = (float) size.getDouble(1), k = Math.max(w / pw, h / ph);
+            float ox = (w - pw * k) / 2, oy = (h - ph * k) / 2;
+            a.dst = new RectF(ox + (float) r.getDouble(0) * pw * k, oy + (float) r.getDouble(1) * ph * k,
+                    ox + (float) (r.getDouble(0) + r.getDouble(2)) * pw * k, oy + (float) (r.getDouble(1) + r.getDouble(3)) * ph * k);
+            return a;
         }
 
         String file(JSONObject man, String key) {

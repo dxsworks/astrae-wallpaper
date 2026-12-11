@@ -539,7 +539,15 @@ async function android() {
     }
     frames.push(e);
   }
-  const h = home[target] && !isCh(home[target]) ? { kind: 'picture', id: home[target], file: await pic(home[target], `home_${home[target]}.png`) } : null;
+  let h = null;
+  if (home[target] && !isCh(home[target])) {
+    const k = home[target], m = await frames_(k, whole);
+    h = { kind: 'picture', id: k, file: await pic(k, `home_${k}.png`) };
+    if (m) {
+      h.anim = { dur: m.dur, rect: m.rect || [0, 0, 1, 1], files: m.frames.map((b, i) => (files[`home_${k}_${String(i).padStart(3, '0')}.jpg`] = b, `home_${k}_${String(i).padStart(3, '0')}.jpg`)) };
+      files[h.file] = await png(m.first)();
+    }
+  }
   if (text[target]) files['text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
   const manifest = { target, size: size(), text: text[target] ? 'text.png' : null,
     normal: { effect: frames.length > 1 ? 'lenticular' : 'fixed', order: 'pos -2 (left tilt) .. 0 (centre, at rest) .. +2 (right tilt)', frames }, home: h };

@@ -171,6 +171,22 @@ const loop = ({ srcs, dur }) => '<animations><animation type="CAKeyframeAnimatio
   `beginTime="1e-100" duration="${g(dur)}" removedOnCompletion="0" repeatCount="inf" repeatDuration="0" speed="1" timeOffset="0" autoreverses="0">` +
   '<values>' + srcs.map(n => `<CGImage src="assets/${n}"/>`).join('') + '</values></animation></animations>';
 
+// An entry as layers covering the canvas: a still picture (canvas), or a moving one (app.js frames_(): the frames are
+// the sharp band only, or inside a still only its rectangle; on iPad a still of its first frame with the blurred fill
+// sits behind). Assets are named after prefix.
+function entry(d, dev, nm, f, prefix) {
+  const { W, H } = dev;
+  if (!f.frames) return [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`${prefix}.png`, png(f)) })];
+  const anim = d.frames(prefix, f), still = [];
+  if (f.rect) {                                                      // inside a still: that still, the frames on their rectangle
+    const [x0, y0, x1, y1] = dev.band, bw = x1 - x0, bh = y1 - y0, [rx, ry, rw, rh] = f.rect;
+    return [d.layer(`${nm} Still`, W, H, W / 2, H / 2, { img: d.asset(`${prefix}.jpg`, jpg(dev.picture(f.first))) }),
+      d.layer(nm, rw * bw, rh * bh, x0 + (rx + rw / 2) * bw, y1 - (ry + rh / 2) * bh, { img: anim.srcs[0], anim })];      // layer y runs up
+  }
+  if (dev.band[1] > 0) still.push(d.layer(`${nm} Fill`, W, H, W / 2, H / 2, { img: d.asset(`${prefix}.jpg`, jpg(dev.picture(f.first))) }));
+  return [...still, dev.bandLayer(d, nm, anim.srcs[0], { anim })];
+}
+
 // Soft sweep: the leftmost entry as the base; every next one comes in from the right edge behind a soft edge (clear ->
 // solid over bw) while the tilt goes over the switch span. A window carries it: the window moves with the tilt, the
 // picture inside moves back by as much, so it stays put on screen (make_tendies.py's striped sweep, a gradient for the stripes).
@@ -178,18 +194,7 @@ export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
   // still of its first frame with the blurred fill sits behind)
-  const pics = (nm, j) => {
-    const f = frames[j];
-    if (!f.frames) return [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.png`, png(f)) })];
-    const anim = d.frames(`lens_${j}`, f), still = [];
-    if (f.rect) {                                                      // inside a still: that still, the frames on their rectangle
-      const [x0, y0, x1, y1] = dev.band, bw = x1 - x0, bh = y1 - y0, [rx, ry, rw, rh] = f.rect;
-      return [d.layer(`${nm} Still`, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(f.first))) }),
-        d.layer(nm, rw * bw, rh * bh, x0 + (rx + rw / 2) * bw, y1 - (ry + rh / 2) * bh, { img: anim.srcs[0], anim })];      // layer y runs up
-    }
-    if (dev.band[1] > 0) still.push(d.layer(`${nm} Fill`, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(f.first))) }));
-    return [...still, dev.bandLayer(d, nm, anim.srcs[0], { anim })];
-  };
+  const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${j}`);
   const kids = pics('Lens 0', 0);
   if (frames.length === 1) return kids;
   const bw = SOFT * cfg.band * W, edge = d.asset('lens_edge.png', png(softEdge()));
@@ -261,8 +266,9 @@ export async function assemble(src) {
     layers.push(d.layer('Unlock Picture', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('unlock.png', png(await still(src.unlock))) }));
     d.state('Unlock Picture', 'opacity', fade[0], fade[1], fade[0], 'Background');
   }
-  if (src.home) {                                                       // pictures only
-    layers.push(d.layer('Home Picture', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('home.png', png(await still(src.home))) }));
+  if (src.home) {                                                       // pictures only; a moving one keeps moving
+    const f = (src.animated && await src.animated(src.home, dev)) || await still(src.home);
+    layers.push(d.layer('Home Picture', W, H, W / 2, H / 2, { opacity: 0, children: entry(d, dev, 'Home', f, 'home') }));
     const [lo, hi] = ramp(cfg.home_at, 1);
     d.state('Home Picture', 'opacity', lo, hi, lo, 'Background');
   }
