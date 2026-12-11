@@ -167,12 +167,12 @@ function marks() {
   $('textOn').checked = on(cur());
   const how = !F.length ? '비어 있음' : own ? (AND() ? '영지선언 · Android에서는 안 돼요' : '영지선언 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
-    `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
+    `<div><div class="rl" data-short="잠금화면">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 1) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 1)).join('') +
     `</div></div>` +
-    (AND() ? '' : `<div><div class="rl">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>`) +
-    `<div><div class="rl">홈 화면${home[target] ? '' : `<span>${AND() ? '잠금화면 가운데 그림' : unlock[target] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : AND() ? '비워 두면 잠금화면 가운데 그림이 홈 화면에 나와요' : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[target], 'data-role="home"')}</div></div>` +
-    (HAS_AOD() ? `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}">${tile(aod[target], 'data-role="aod"')}</div></div>` : '');
+    (AND() ? '' : `<div><div class="rl" data-short="밀어 올림">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>`) +
+    `<div><div class="rl" data-short="홈">홈 화면${home[target] ? '' : `<span>${AND() ? '잠금화면 가운데 그림' : unlock[target] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : AND() ? '비워 두면 잠금화면 가운데 그림이 홈 화면에 나와요' : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[target], 'data-role="home"')}</div></div>` +
+    (HAS_AOD() ? `<div><div class="rl" data-short="AOD">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}">${tile(aod[target], 'data-role="aod"')}</div></div>` : '');
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     const k = cur();
