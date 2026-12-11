@@ -179,7 +179,7 @@ function marks() {
   if (!HAS_AOD()) aodView = false;
   $('swipeBox').hidden = !(playing ? (unlock[target] && !AND() || home[target]) && !aodView : ch);
   $('swipeLabel').textContent = playing ? (AND() ? '잠금 해제' : '밀어 올리기') : '컷인 진행';
-  $('guide').href = AND() ? 'guide.html?doc=android' : 'guide.html';
+  $('guide').href = 'guide.html?doc=' + { ios27: 'erosion', ios26: 'nugget', android: 'android' }[$('ios').value];
   $('tendies').title = AND() ? '잠금화면·홈 화면 구성을 Android 앱이 읽는 구성 파일(.zip)로 받아요' : '잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요';
   $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
   $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
@@ -477,8 +477,9 @@ $('tendies').onclick = () => working(async () => {
   if (AND()) {
     const out = await android();
     download(out.blob, `astrae_${target}_android.zip`);
+    document.dispatchEvent(new Event('astrae:made'));                // device.js: how to load it in the app
     count('android', { lock: out.F.map(f => f.k), home: [out.home].filter(Boolean) });
-    return `구성 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB · Astrae Wallpaper 앱에서 불러오세요`;
+    return `구성 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
   }
   const out = await build();
   download(out.blob, `astrae_${target}_${$('ios').value}.tendies`);

@@ -35,6 +35,37 @@ SWAPS = [                                           # (pattern, replacement): pl
     (r'\*\*잠금화면\*\* 5칸', '**잠금화면** 3칸'),                  # the site has three lock slots, the local tool five
     (r'`ios27`', 'iOS 27용'), (r'`ios26`', 'iOS 26 이하용'),      # the two output folders / files
 ]
+# guide.html gets a button per way of putting the wallpaper on (?doc=erosion | nugget | android), written here, not synced:
+# erosion and nugget are INSTALL_GUIDE.md without the other's section, android is the site's own ANDROID_GUIDE.md
+WAYS_JS = r"""// ?doc=erosion | nugget | android: one way of putting the wallpaper on, picked with the buttons under the header
+// (tools/sync_guide.py). erosion and nugget are INSTALL_GUIDE.md without the other's section; android is ANDROID_GUIDE.md.
+const WAYS = { erosion: ['Erosion', 'iOS 27', 'iOS 26'], nugget: ['Nugget', 'iOS 26 이하', 'iOS 27'], android: ['Android 앱', 'Android 8 이상'] };   // name, for whom, the other way's section
+const WAY = WAYS[new URLSearchParams(location.search).get('doc')] ? new URLSearchParams(location.search).get('doc') : 'erosion';
+const DOC = WAY === 'android' ? 'ANDROID_GUIDE.md' : 'INSTALL_GUIDE.md';
+function only(md) {               // drop the other iOS way, number the sections again, leave out the "→ n장" the buttons replace
+  const drop = WAYS[WAY][2];
+  if (!drop) return md;
+  let n = 0;
+  return md.replace(/\r/g, '').split(/(?=^## )/m).filter(s => !/^## \d+\. /.test(s) || !s.replace(/^## \d+\. /, '').startsWith(drop))
+    .join('').replace(/^## \d+\. /gm, () => `## ${++n}. `).replace(/ → \d장/g, '');
+}
+document.getElementById('ways').innerHTML = Object.entries(WAYS).map(([k, [t, who]]) =>
+  `<a href="?doc=${k}"${k === WAY ? ' aria-current="page"' : ''}><b>${t}</b><small>${who}</small></a>`).join('');
+"""
+WAYS_CSS = """  #ways { max-width: 800px; margin: 24px auto 0; padding: 0 24px; display: flex; gap: 8px; }
+  #ways a { flex: 1; min-width: 0; text-align: center; padding: 8px 6px; border-radius: var(--r); background: var(--card); border: 1px solid var(--muted); color: var(--fg-2); text-decoration: none; font-size: 15px; line-height: 1.4; word-break: keep-all; }
+  #ways b { display: block; font-weight: 600; } #ways small { display: block; font-size: 12px; }
+  #ways a:hover { color: var(--fg); } #ways a[aria-current] { background: var(--muted); border-color: var(--accent); color: var(--fg); }
+  #ways + main { padding-top: 16px; }
+"""
+WAYS_PATCH = [
+    ("fetch('INSTALL_GUIDE.md?t=' + Date.now())", "fetch(DOC + '?t=' + Date.now())"),
+    ("'가이드 파일(INSTALL_GUIDE.md)을 불러오지 못했어요.'", "'가이드 파일(' + DOC + ')을 불러오지 못했어요.'"),
+    ("doc.innerHTML = render(md);", "doc.innerHTML = render(only(md));"),
+    ("const figure = (alt, src) =>", WAYS_JS + "const figure = (alt, src) =>"),
+    ('<main id="doc">', '<nav id="ways" aria-label="넣는 방법"></nav>\n<main id="doc">'),
+    ("</style>", WAYS_CSS + "</style>"),
+]
 SITE_OWN = {'tool.jpg', 'export.png'}               # pictures of this site's screen, kept in site/guide/
 SKIP = {'tool.jpg', 'export@2x.png'}                # the local tool's screen: not copied
 LOCAL = ('device_setup', '툴 폴더', 'python make', 'tool_server', 'localhost', 'out/', 'arts.json', 'make_new', '`ios2', '내보내기')
@@ -71,13 +102,8 @@ def main():
     if left: sys.exit('local-only text left in the guide, adapt it in tools/sync_guide.py:\n' + '\n'.join(f'  [{w}] {l}' for w, l in left))
     h = rd('guide.html')
     if 'href="tool.html"' not in h: sys.exit('guide.html no longer links tool.html: check the header link')
-    # guide.html?doc=android shows the site's own Android guide (ANDROID_GUIDE.md, written here, not synced)
-    doc = [("fetch('INSTALL_GUIDE.md?t=' + Date.now())", "fetch(DOC + '?t=' + Date.now())"),
-           ("'가이드 파일(INSTALL_GUIDE.md)을 불러오지 못했어요.'", "'가이드 파일(' + DOC + ')을 불러오지 못했어요.'"),
-           ("const figure = (alt, src) =>", "const DOC = new URLSearchParams(location.search).get('doc') === 'android' ? 'ANDROID_GUIDE.md' : 'INSTALL_GUIDE.md';"
-            "     // ?doc=android: the Android guide (written here, not synced)\nconst figure = (alt, src) =>")]
-    for old, new in doc:
-        if old not in h: sys.exit(f'guide.html changed, the Android guide switch no longer fits: {old}')
+    for old, new in WAYS_PATCH:
+        if old not in h: sys.exit(f'guide.html changed, the buttons for each way no longer fit: {old}')
         h = h.replace(old, new)
     wr('INSTALL_GUIDE.md', g); wr('guide.html', h.replace('href="tool.html"', 'href="./"'))
     src, dst = os.path.join(a.tool, 'guide'), os.path.join(SITE, 'guide'); os.makedirs(dst, exist_ok=True)
