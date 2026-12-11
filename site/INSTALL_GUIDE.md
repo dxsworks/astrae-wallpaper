@@ -88,15 +88,48 @@ Erosion은 배경화면을 넣어 주는 앱이에요. App Store에 없어서 **
 
 </details>
 
+### PosterBoard 값 넣기 (처음 한 번)
+
+Erosion이 배경화면을 넣을 곳을 알려 주는 값이에요. Erosion 설정의 Fetch 버튼은 이 값을 잘 못 찾아서, 컴퓨터에서 읽어 넣어요. 기기를 USB로 연결하고 잠금을 푼 채 PowerShell에 아래 한 줄을 붙여 넣고 실행해요.
+
+```powershell
+python -m pip install -q --disable-pip-version-check pymobiledevice3; (python -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value
+```
+
+나온 36글자 값을 Erosion 위쪽의 톱니바퀴 → **Container Hashes**의 **PosterBoard** 칸에 그대로 넣어요(대문자와 `-`까지). 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요. Phone 칸은 비워 둬도 돼요.
+
+![Settings의 PosterBoard 칸](guide/erosion-settings@2x.png)
+
+값이 들어가면 **Tweaks**의 **Custom Wallpapers**가 눌려요. 아래 "one or more tweaks is not available" 문구는 Phone 칸이 비어서 나오는 거라 그대로 둬도 돼요.
+
+![눌리게 된 Custom Wallpapers](guide/erosion-wallpapers@2x.png)
+
+<details><summary>값 넣다 막힐 때</summary>
+
+| 증상 | 해결 |
+|---|---|
+| `python`을 찾을 수 없다고 나와요 | Python이 없어요. `winget install -e --id Python.Python.3.13`을 실행하고 PowerShell을 새로 연 뒤 다시 해요 |
+| `... is not on PATH` 경고가 나와요 | 무시해도 돼요 |
+| 아무것도 안 나와요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌렀는지 봐요. 케이블을 다시 꽂아요 |
+| Settings에 **Container Hashes** 칸이 없어요 | 예전 Erosion이에요. 최신 `.ipa`로 다시 설치해요(덮어써도 돼요) |
+
+</details>
+
 ### 배경화면 넣기
 
 1. 만든 `.tendies` 파일을 기기로 옮겨요. 컴퓨터에서 icloud.com의 Drive에 올리면 기기의 **파일** 앱에 바로 보여요.
-2. Erosion → **Tweaks** → **Custom Wallpapers** → **Import .tendies**로 파일을 골라요.
-   ![Custom Wallpapers에서 가져오기](guide/erosion-import.png)
-3. 생긴 **카드를 눌러 선택**하고 오른쪽 위 **Apply** → **Continue**를 눌러요.
-4. 앱 전환 화면에서 **PosterBoard를 위로 밀어 꺼요.** 이걸 해야 새 배경화면이 읽혀요.
-5. 잠금화면을 길게 누르고 **+** → **컬렉션** 줄에서 새 배경화면을 골라요.
-   ![+ 를 눌러 컬렉션에서 고르기](guide/collections.png)
+2. Erosion → **Tweaks** → **Custom Wallpapers** → 아래 **Import .tendies**로 파일을 골라요.
+   ![Import .tendies](guide/erosion-import@2x.png)
+3. 생긴 **카드를 눌러** 테두리가 켜지면 오른쪽 위 **Apply**를 눌러요.
+   ![카드 고르고 Apply](guide/erosion-apply@2x.png)
+4. 뜨는 창에서 **Continue**를 누르면 PosterBoard가 열려요.
+   ![Continue](guide/erosion-continue@2x.png)
+5. 앱 전환 화면에서 **PosterBoard를 위로 밀어 꺼요.** 이걸 해야 새 배경화면이 읽혀요.
+   ![앱 전환 화면에서 PosterBoard 끄기](guide/switcher@2x.png)
+6. 잠금화면을 길게 누르고 **+**를 눌러요. 기기 이름 줄(예: **iPad Air**)에 새 배경화면이 있어요.
+   ![기기 이름 줄에서 고르기](guide/collections@2x.png)
+
+![적용한 잠금화면](guide/result.jpg)
 
 Apply는 고를 수 있는 목록에 넣어 줄 뿐이에요. 누를 때마다 하나씩 더 쌓이니 한 번만 눌러요.
 
@@ -104,32 +137,12 @@ Apply는 고를 수 있는 목록에 넣어 줄 뿐이에요. 누를 때마다 �
 
 | 증상 | 해결 |
 |---|---|
-| **Custom Wallpapers**가 회색이에요 | Erosion이 배경화면 저장소를 못 찾았어요. 아래 "Custom Wallpapers가 회색일 때"를 따라 해요 |
-| Apply 했는데 원래 배경화면만 보여요 | 4번(PosterBoard 끄기)과 5번(**+** → 컬렉션)을 해요 |
-| 컬렉션 줄에도 없어요 | Custom Wallpapers 오른쪽 위 **⋯** → **Reset Wallpapers** → PosterBoard 끄기 → 3번부터 다시 해요 |
+| **Custom Wallpapers**가 회색이에요 | PosterBoard 칸에 값이 들어 있는지, 한 글자도 틀리지 않았는지 봐요. 위 "PosterBoard 값 넣기"를 다시 해요 |
+| Apply 했는데 원래 배경화면만 보여요 | 5번(PosterBoard 끄기)과 6번(**+** → 기기 이름 줄)을 해요 |
+| 기기 이름 줄에도 없어요 | Custom Wallpapers 오른쪽 위 **⋯** → **Reset Wallpapers** → PosterBoard 끄기 → 3번부터 다시 해요 |
 | 새로 만든 파일로 바꾸고 싶어요 | 예전 카드를 길게 눌러 **Delete**하고 새 파일을 Import해요 |
 | "one or more tweaks is not available"이 떠요 | Custom Wallpapers가 눌리면 무시해도 돼요 |
 | 전에 Nugget이나 mond를 썼어요 | 그 도구에서 MobileGestalt 설정을 먼저 초기화해요 |
-
-**Custom Wallpapers가 회색일 때**
-
-먼저 Erosion이 최신인지 봐요. Home 탭 오른쪽 위 톱니바퀴 → Settings에 **Container Hashes** 칸이 없으면 예전 버전이에요. 최신으로 다시 설치해요(덮어써도 돼요).
-
-방법 1. Settings → Container Hashes에서 오른쪽 상자를 **Extreme**으로 바꾸고 **Fetch**를 눌러요. **PosterBoard** 칸에 긴 값이 채워지면 끝이에요.
-
-방법 2. 칸이 그대로 비어 있으면 컴퓨터에서 값을 읽어 넣어요. 기기를 USB로 연결하고 잠금을 푼 뒤, PowerShell에 아래 한 줄을 붙여 넣고 실행해요.
-
-```powershell
-python -m pip install -q --disable-pip-version-check pymobiledevice3; (python -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value
-```
-
-36글자 값 한 줄이 나와요. 그대로 Erosion의 **PosterBoard** 칸에 넣어요(대문자와 `-`까지). Phone 칸은 비워 둬도 돼요. 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.
-
-| 증상 | 해결 |
-|---|---|
-| `python`을 찾을 수 없다고 나와요 | Python이 없어요. `winget install -e --id Python.Python.3.13`을 실행하고 PowerShell을 새로 연 뒤 다시 해요 |
-| `... is not on PATH` 경고가 나와요 | 무시해도 돼요 |
-| 아무것도 안 나와요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌렀는지 봐요. 케이블을 다시 꽂아요 |
 
 </details>
 
@@ -165,12 +178,12 @@ Nugget에서 아이패드 배경화면이 되는지는 공식 문서에 없어�
 
 <details><summary>확인된 것과 아직 모르는 것</summary>
 
-**확인된 것 (2026-12-10).** 아이패드(iPad15,3, iPadOS 27.2.1)에 윈도우와 Impactor로 Erosion을 설치했어요. 0.3.1은 배경화면 저장소를 못 찾았고, 1.0으로 올린 뒤 저장소 값을 컴퓨터에서 읽어 넣으니(3장의 방법 2) 원본 툴의 iOS 27용 파일(이 사이트가 만드는 파일과 구조가 같아요)이 컬렉션에 나타나고 적용됐어요. 3장의 순서는 그때 실제로 한 대로예요.
+**확인된 것 (2026-12-10).** 아이패드(iPad15,3, iPadOS 27.2.1)에 윈도우와 Impactor로 Erosion을 설치했어요. 0.3.1은 배경화면 저장소를 못 찾았고, 1.0으로 올린 뒤 저장소 값을 컴퓨터에서 읽어 넣으니(3장의 "PosterBoard 값 넣기") 원본 툴의 iOS 27용 파일(이 사이트가 만드는 파일과 구조가 같아요)이 잠금화면 + 의 기기 이름 줄에 나타나고 적용됐어요. 3장의 순서는 그때 실제로 한 대로예요.
 
 **아직 모르는 것.**
 - 아이폰에 들어가는지, iOS 26 이하용 파일이 들어가는지
 - 기울이기·밀어 올리기·꺼진 화면이 툴 화면과 같게 움직이는지
-- 기울이는 범위가 알맞은지. 렌티큘러 끝 그림과 잠금화면 캐릭터의 컷인이 같은 기울기에서 다 나오게 맞췄고, 아이패드에서 너무 늦게 바뀌던 것과 너무 빨리 바뀌던 것 사이로 정했어요(2026-12-11)
+- 기울이는 범위가 알맞은지. 잠금화면 5칸의 맨 끝 그림과 잠금화면 캐릭터의 컷인이 같은 기울기에서 다 나와요. 아이패드에서 너무 늦게 바뀌던 것과 너무 빨리 바뀌던 것 사이로 정했어요(2026-12-11)
 - 잠금화면 캐릭터의 컷인 글자가 보이는지. 기울기로 투명도를 바꾸는 방식이라 아예 안 보일 수도 있어요
 - 홈 화면 칸에 넣은 그림이 다 밀어 올린 뒤에 제대로 바뀌어 보이는지
 - 캐릭터 컷인이 다 나온 뒤에도 끝까지 미는 동안 뒤의 캐릭터가 계속 움직이는지 (2026-12-11에 넣었고 컴퓨터 미리보기로만 확인했어요)

@@ -47,11 +47,11 @@ function getting() {
   return `<p>Impactor와 Erosion 파일을 받아요. ${HOW}</p><div class="dv-btns"><button class="primary" id="dvGet">Impactor·Erosion 받기</button></div>`;
 }
 
-const CMD = `python -m pip install -q --disable-pip-version-check pymobiledevice3; (python -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value`;   // reads the PosterBoard value over USB (guide 3, way 2)
+const CMD = `python -m pip install -q --disable-pip-version-check pymobiledevice3; (python -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value`;   // reads the PosterBoard value over USB (guide 3, PosterBoard 값 넣기)
 const MOVE = `<ol><li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
      <li>Erosion → Tweaks → Custom Wallpapers → Import .tendies로 파일 고르기</li>
      <li>생긴 카드를 눌러 테두리 켜기 → Apply → Continue</li><li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
-     <li>잠금화면 길게 누르기 → + → 컬렉션에서 고르기</li></ol>`;
+     <li>잠금화면 길게 누르기 → + → 기기 이름 줄(예: iPad Air)에서 고르기</li></ol>`;
 
 function steps() {
   const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS';
@@ -118,17 +118,16 @@ function web() {
         <li>기기를 USB로 컴퓨터에 연결 → 기기에서 <b>이 컴퓨터 신뢰</b></li>
         <li>Impactor를 열고 .ipa를 창에 끌어다 놓기 → <b>Install</b> → Apple ID 로그인</li>
         <li>기기 설정 → 일반 → VPN 및 기기 관리 → <b>신뢰</b></li>
-        <li>설정 → 개인정보 보호 및 보안 → <b>개발자 모드</b> 켜기 → 재시작 뒤 <b>켜기</b></li></ol>
+        <li>설정 → 개인정보 보호 및 보안 → <b>개발자 모드</b> 켜기 → 재시작 뒤 <b>켜기</b></li>
+        <li>기기를 연결한 채 PowerShell에서 아래 한 줄 실행 → 나온 값을 Erosion → 톱니바퀴 → <b>PosterBoard</b> 칸에 넣기
+          <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div></li></ol>
       <h4>배경화면 넣기</h4><ol>
         <li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
         <li>Erosion → Tweaks → Custom Wallpapers → <b>Import .tendies</b></li>
         <li>생긴 카드 눌러 선택 → <b>Apply</b> → <b>Continue</b></li>
         <li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
-        <li>잠금화면 길게 누르기 → <b>+</b> → 컬렉션에서 고르기</li></ol>
-      <h4>Custom Wallpapers가 회색이면</h4>
-      <p>기기를 연결한 채 PowerShell에서 실행하고, 나온 값을 Erosion → 톱니바퀴 → <b>PosterBoard</b> 칸에 넣어요.</p>
-      <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div>
-      <p class="dv-more">그래도 막히면 ${link('guide.html#s3', '가이드 3장 보기')}</p>`;
+        <li>잠금화면 길게 누르기 → <b>+</b> → 기기 이름 줄(예: iPad Air)에서 고르기</li></ol>
+      <p class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</p>`;
   $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><div class="dv-web">${body}</div>`;
   $('dvClose').onclick = () => $('dvDlg').close();
   $('dev').querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; });
