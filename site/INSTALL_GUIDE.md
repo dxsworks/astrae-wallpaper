@@ -117,6 +117,7 @@ Apply는 누를 때마다 목록에 하나씩 쌓이니 한 번만 눌러요.
 | 증상 | 해결 |
 |---|---|
 | **Custom Wallpapers**가 회색이에요 | PosterBoard 칸에 값이 들어 있는지, 한 글자도 틀리지 않았는지 봐요. 위 "PosterBoard 값 넣기"를 다시 해요 |
+| Apply하면 **Failed to apply wallpapers!**가 떠요 | PosterBoard 값이 한 글자라도 다르면 나요. 소문자로 들어가도 안 돼요. 대문자로 고치고 Erosion을 앱 전환 화면에서 껐다 켠 뒤 다시 Apply해요 |
 | Apply 했는데 원래 배경화면만 보여요 | 5번(PosterBoard 끄기)과 6번(**+** → 기기 이름 줄)을 해요 |
 | 기기 이름 줄에도 없어요 | Custom Wallpapers 오른쪽 위 **⋯** → **Reset Wallpapers** → PosterBoard 끄기 → 3번부터 다시 해요 |
 | **+** 화면의 기기 이름 줄에 같은 배경화면이 여러 개예요 | Apply할 때마다 쌓여요. Custom Wallpapers 오른쪽 위 **⋯** → **Reset Wallpapers** → PosterBoard 끄기 → 남길 카드만 다시 Apply해요 |
