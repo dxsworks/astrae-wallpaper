@@ -236,7 +236,7 @@ function words(V, k) {
 function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right), as the wallpaper file does it
   const F = filled(), n = F.length, ctx = V.ctx;
   if (!n) return isCh(cur()) ? (flat(V, C(cur()), true), cutin(V, C(cur()), CH_OPEN)) : still(V, cur());
-  if (n === 1) return isCh(F[0].k) ? tilted(V, C(F[0].k), t) : still(V, F[0].k);    // a character: eyes closed at rest, tilting opens them, then the cut-in
+  if (n === 1) return isCh(F[0].k) ? tilted(V, C(F[0].k), t * cfg.range) : still(V, F[0].k);    // a character: eyes closed at rest, tilting opens them, then the cut-in (done by cfg.range, the slider's end)
   // same switch points and sweep as caml.js bounds() / lens(), so this is what the wallpaper file does: the next entry
   // comes in from the right behind a band of fine lines. The slider's two ends stand for the tilt that reaches the
   // outermost picture (cfg.range there), as in the local tool.
