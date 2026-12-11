@@ -136,7 +136,7 @@ function marks() {
   $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
   $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
   cv.classList.toggle('fixed', !edit);
-  $('tendies').disabled = busy;
+  $('tendies').disabled = busy; $('tendies').textContent = busy ? '만드는 중...' : '배경화면 파일 만들기';
   $('what').textContent = playing ? (aodView ? '미리보기 · 꺼진 화면' : '미리보기 · 잠금화면') : '';
 }
 
