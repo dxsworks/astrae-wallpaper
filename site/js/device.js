@@ -62,7 +62,7 @@ async function check(byHand) {
   d = j;
   if (first) {
     document.head.insertAdjacentHTML('beforeend', `<style>
-      #dev { position: fixed; right: 16px; bottom: 16px; z-index: 6; width: 320px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; font-size: 13px; box-shadow: 0 8px 24px #0008; display: flex; flex-direction: column; gap: 6px; }
+      #dev { position: fixed; right: 16px; top: calc(var(--top, 120px) + 12px); z-index: 6; width: 320px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; font-size: 13px; box-shadow: 0 8px 24px #0008; display: flex; flex-direction: column; gap: 6px; }
       #dev h3 { margin: 0; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
       #dev p { margin: 0; color: var(--fg-2); } #dev .dv-sub { margin-top: 4px; font-size: 12px; } #dev .dv-note { color: var(--fg); }
       #dev button { height: 28px; padding: 0 10px; font-size: 12px; } #dev button.primary { height: 34px; margin-top: 4px; font-size: 13px; }

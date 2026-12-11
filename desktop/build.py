@@ -1,7 +1,11 @@
 """Package the desktop program: desktop/dist/AstraeWallpaper/AstraeWallpaper.exe (+ a zip of that folder to hand out).
 
-    python -m pip install pyinstaller pymobiledevice3
-    python desktop/build.py
+    python -m venv desktop/build/venv
+    desktop/build/venv/Scripts/python -m pip install pyinstaller pymobiledevice3
+    desktop/build/venv/Scripts/python desktop/build.py
+
+Build from a clean environment like that one: PyInstaller packs whatever the interpreter has installed that looks
+reachable (torch, scipy, ...), and the program needs none of it.
 
 One folder, not one file: a one-file exe unpacks the pictures (about 100 MB) to a temp folder on every start.
 site/assets is not in git (README), so build where the assets are, or point ASTRAE_SITE at a full site folder.

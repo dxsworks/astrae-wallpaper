@@ -36,6 +36,16 @@ tools/
 
 캐릭터 장면(잠금화면의 기울기판, 밀어 올릴 때의 컷인)은 캐릭터마다 구도 계산이 달라서 자바스크립트로 다시 계산하지 않는다. `extract_assets.py`가 파이썬 코드(`make_tendies.tilt`, `make_tendies.cutin`)를 빈 문서에 돌려 나온 레이어와 바인딩을 `assets/char/<id>/<ph|pad>.json`에 담아 두고, 사이트는 레이어 번호만 밀어서 끼운다. 그림 구성(고정·렌티큘러), 문구 레이어, 밀어 올릴 때 그림, AOD는 자바스크립트가 직접 쓴다.
 
+## 데스크톱 프로그램
+
+같은 사이트를 내 컴퓨터에서 띄우고, 웹 페이지가 못 하는 일 하나를 더한다: USB로 연결한 아이폰·아이패드와 이야기하기.
+
+- `desktop/app.py`: `site/`를 127.0.0.1에서 서빙하고 브라우저를 연다. `GET /api/device`는 연결된 기기의 기종·iOS 버전(어느 파일이 필요한지), 개발자 모드, Erosion 설치 여부, Erosion Settings에 넣는 저장소 값(PosterBoard·Phone)을 돌려준다. `POST /api/device/send`는 만든 `.tendies`를 기기의 Erosion 폴더에 넣는다.
+- `site/js/device.js`: 위 주소가 있을 때만 화면에 기기 패널을 그린다. 공개 사이트에는 그 주소가 없어서 아무것도 안 보인다.
+- `desktop/build.py`: PyInstaller로 `desktop/dist/AstraeWallpaper/`(실행 파일 + 그림)와 그 zip을 만든다. 깨끗한 venv에서 돌린다(파일 머리말).
+
+Erosion 설치(Apple ID 로그인)와 Erosion 안에서 누르는 일은 프로그램이 대신하지 못한다.
+
 ## 로컬에서 띄우기
 
 ```
