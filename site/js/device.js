@@ -82,7 +82,7 @@ function draw() {
 }
 
 const CSS = `
-  #dvDlg { width: 440px; max-width: calc(100vw - 32px); background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 12px; padding: 0; box-shadow: 0 24px 60px #000a; }
+  #dvDlg { width: 480px; max-width: calc(100vw - 32px); background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 12px; padding: 0; box-shadow: 0 24px 60px #000a; }
   #dvDlg::backdrop { background: #0008; } #dev { padding: 16px 20px 20px; }
   #dev h3 { margin: 0; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
   #dev p { margin: 4px 0 0; color: var(--fg-2); } #dev ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -92,7 +92,9 @@ const CSS = `
   #dev ol { margin: 4px 0 0; padding-left: 18px; color: var(--fg-2); display: flex; flex-direction: column; gap: 3px; }
   #dev button, .dv-a { height: 28px; padding: 0 10px; font-size: 12px; } #dev button.primary { height: 32px; font-size: 13px; }
   .dv-a { display: inline-flex; align-items: center; background: var(--muted); border-radius: var(--r); color: var(--fg); text-decoration: none; } .dv-a:hover { background: var(--border); }
-  #dev ul > li.dv-more { color: var(--fg-2); } #dev ul > li.dv-more::before { content: ''; } #dev p code { font: 11px ui-monospace, Consolas, monospace; }
+  .dv-web h4 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; } .dv-web ol { gap: 6px; padding-left: 20px; } .dv-web ol b { color: var(--fg); font-weight: 600; }
+  .dv-web li .dv-a { height: 24px; margin-left: 6px; vertical-align: middle; } .dv-web small { display: block; margin-top: 2px; font-size: 11px; }
+  .dv-web code { font: 11px ui-monospace, Consolas, monospace; } .dv-web .dv-more { margin-top: 10px; } .dv-web .dv-more .dv-a { margin-left: 6px; }
   .dv-btns { display: flex; gap: 8px; } #dev li .dv-btns { margin-top: 6px; }
   .dv-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dv-val span { color: var(--fg-2); flex: none; width: 76px; }
   .dv-val code { flex: 1; min-width: 0; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
@@ -108,18 +110,26 @@ function mount(made) {
 const link = (href, t) => `<a class="dv-a" href="${href}" target="_blank" rel="noopener">${t}</a>`;
 function web() {
   const ios27 = $('ios').value === 'ios27';
-  const h = !ios27
-    ? step(null, 'Nugget으로 넣어요', `<p>적용 가이드 4장을 따라 하세요.</p><div class="dv-btns">${link('guide.html#s4', '가이드 4장 보기')}</div>`)
-    : step(null, 'Erosion 설치 (처음 한 번)',
-        `<p>윈도우 컴퓨터에서 두 파일을 받아요. Impactor는 <code>Impactor-windows-x86_64-portable.exe</code>, Erosion은 최신 <code>.ipa</code>예요. ${HOW}</p>
-         <div class="dv-btns">${link('https://github.com/khcrysalis/Impactor/releases/latest', 'Impactor 받기')}${link(EROSION, 'Erosion 받기')}</div>`) +
-      step(null, '개발자 모드 켜기', '<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>') +
-      step(null, '배경화면 옮기고 적용하기', MOVE) +
-      step(null, 'Custom Wallpapers가 회색이면',
-        `<p>Erosion → 톱니바퀴 → Container Hashes에서 Fetch를 눌러도 칸이 비어 있으면, 기기를 USB로 연결하고 PowerShell에서 아래 한 줄을 실행해요. 나온 값을 PosterBoard 칸에 넣어요.</p>
-         <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div>`) +
-      `<li class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</li>`;
-  $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><ul>${h}</ul>`;
+  const body = !ios27
+    ? `<p>iOS 26 이하는 Nugget으로 넣어요. ${link('guide.html#s4', '가이드 4장 보기')}</p>`
+    : `<h4>처음 한 번</h4><ol>
+        <li>컴퓨터에 두 파일 받기 ${link('https://github.com/khcrysalis/Impactor/releases/latest', 'Impactor 받기')}${link(EROSION, 'Erosion 받기')}
+          <small>Impactor는 <code>windows-x86_64-portable.exe</code>, Erosion은 최신 <code>.ipa</code></small></li>
+        <li>기기를 USB로 컴퓨터에 연결 → 기기에서 <b>이 컴퓨터 신뢰</b></li>
+        <li>Impactor를 열고 .ipa를 창에 끌어다 놓기 → Apple ID 로그인</li>
+        <li>기기 설정 → 일반 → VPN 및 기기 관리 → <b>신뢰</b></li>
+        <li>설정 → 개인정보 보호 및 보안 → <b>개발자 모드</b> 켜기 → 재시작 뒤 <b>켜기</b></li></ol>
+      <h4>배경화면 넣기</h4><ol>
+        <li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
+        <li>Erosion → Tweaks → Custom Wallpapers → <b>Import .tendies</b></li>
+        <li>생긴 카드 눌러 선택 → <b>Apply</b> → <b>Continue</b></li>
+        <li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
+        <li>잠금화면 길게 누르기 → <b>+</b> → 컬렉션에서 고르기</li></ol>
+      <h4>Custom Wallpapers가 회색이면</h4>
+      <p>기기를 연결한 채 PowerShell에서 실행하고, 나온 값을 Erosion → 톱니바퀴 → <b>PosterBoard</b> 칸에 넣어요.</p>
+      <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div>
+      <p class="dv-more">그래도 막히면 ${link('guide.html#s3', '가이드 3장 보기')}</p>`;
+  $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><div class="dv-web">${body}</div>`;
   $('dvClose').onclick = () => $('dvDlg').close();
   $('dev').querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; });
 }
