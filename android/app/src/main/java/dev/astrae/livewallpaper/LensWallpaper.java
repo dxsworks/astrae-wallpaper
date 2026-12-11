@@ -14,6 +14,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -49,6 +50,8 @@ import java.util.List;
  *   lock screen  the lock pictures, switched by left/right tilt: the next picture crossfades in (the site's
  *                caml.js lens()/bounds()); the fixed text on top.
  *   home screen  manifest "home" picture, else the lock picture seen at rest; no tilt, no text.
+ *   moving       a lock picture with "anim" (the site's moving pictures) loops its JPEG frames over its rect while the
+ *                lock screen shows, one decoded at a time (the frames are already blended into the still below them).
  * Which of the two is showing comes from KeyguardManager.
  */
 public class LensWallpaper extends WallpaperService {
@@ -59,6 +62,7 @@ public class LensWallpaper extends WallpaperService {
     // Android only. iOS hands the wallpaper a tilt of -1..+1 without saying which angle 1 is; a quarter turn is assumed.
     static final float FULL_TILT_DEG = 90f;
     static final long FADE_MS = 350;    // lock picture -> home picture once the keyguard is gone
+    static final long TICK_MS = 1000 / 15;   // how often a moving picture is looked at (the site makes 15 frames a second)
     static final String TAG = "LensWallpaper";
 
     @Override
@@ -82,11 +86,15 @@ public class LensWallpaper extends WallpaperService {
         return new File(dir(c), "manifest.json").lastModified();
     }
 
-    static JSONObject readJson(InputStream in) throws IOException, JSONException {
+    static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         for (int r; (r = in.read(buf)) > 0; ) b.write(buf, 0, r);
-        return new JSONObject(b.toString("UTF-8"));
+        return b.toByteArray();
+    }
+
+    static JSONObject readJson(InputStream in) throws IOException, JSONException {
+        return new JSONObject(new String(readAll(in), "UTF-8"));
     }
 
     static JSONObject readJson(File f) throws IOException, JSONException {
@@ -125,11 +133,38 @@ public class LensWallpaper extends WallpaperService {
         float[] bs;             // tilt at the middle of each switch
         float s;                // tilt span of one switch
         Bitmap text, home;
+        Anim[] anims;           // per lock picture: its loop, or null
+    }
+
+    /** A moving picture's loop: JPEG bytes, decoded one frame at a time into the same bitmap. */
+    static class Anim {
+        byte[][] jpg;
+        long durMs;
+        RectF dst;              // where the frames go on the screen
+        Bitmap cur;
+        int idx = -1;
+        final BitmapFactory.Options o = new BitmapFactory.Options();
+        { o.inMutable = true; }
+
+        Bitmap at(long now) {
+            int i = (int) ((now % durMs) * jpg.length / durMs);
+            if (i != idx || cur == null) {
+                o.inBitmap = cur;
+                try {
+                    cur = BitmapFactory.decodeByteArray(jpg[i], 0, jpg[i].length, o);
+                } catch (IllegalArgumentException e) {       // the bitmap could not be reused
+                    o.inBitmap = null;
+                    cur = BitmapFactory.decodeByteArray(jpg[i], 0, jpg[i].length, o);
+                }
+                idx = i;
+            }
+            return cur;
+        }
     }
 
     class LensEngine extends Engine implements SensorEventListener {
         final Handler main = new Handler(Looper.getMainLooper());
-        final Paint fadePaint = new Paint(), edge = new Paint();
+        final Paint fadePaint = new Paint(), edge = new Paint(), smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
         { edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
         final float[] g = new float[3];
         SensorManager sensors;
@@ -158,6 +193,21 @@ public class LensWallpaper extends WallpaperService {
                 if (fade != to && visible) main.postDelayed(this, 16);
             }
         };
+
+        /** Moving pictures: redraw while the lock screen shows one (pic() picks the frame from the clock). */
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (!visible || fade >= 1 || scene == null || scene.anims == null) return;
+                draw();
+                main.postDelayed(this, TICK_MS);
+            }
+        };
+
+        void animate() {
+            main.removeCallbacks(tick);
+            main.post(tick);
+        }
 
         @Override
         public void onCreate(SurfaceHolder holder) {
@@ -206,6 +256,7 @@ public class LensWallpaper extends WallpaperService {
                     if (id != loading) return;
                     scene = fs;
                     draw();
+                    animate();
                 });
             }).start();
         }
@@ -227,6 +278,7 @@ public class LensWallpaper extends WallpaperService {
         void lockState(boolean animate) {
             locked = isPreview() || keyguard.isKeyguardLocked();
             sense(visible && locked);
+            if (visible && locked) animate();
             main.removeCallbacks(fadeStep);
             if (animate && visible) {
                 fadeAt = SystemClock.uptimeMillis();
@@ -318,21 +370,27 @@ public class LensWallpaper extends WallpaperService {
                 a[j] = Math.max(0, Math.min(1, (tilt - (s.bs[j] - s.s / 2)) / s.s));
                 if (a[j] >= 1) base = j + 1;                             // already whole: hides what is below
             }
-            c.drawBitmap(s.frames[base], 0, 0, null);
+            pic(c, s, base);
             float bw = EDGE * s.w;
             for (int j = base; j < n && a[j] > 0; j++) {
-                Bitmap f = s.frames[j + 1];
                 float x0 = s.w - a[j] * (s.w + bw);                      // left side of the soft edge
                 c.save();
                 c.clipRect(x0 + bw, 0, s.w, s.h);                       // solid right of the edge
-                c.drawBitmap(f, 0, 0, null);
+                pic(c, s, j + 1);
                 c.restore();
                 int l = c.saveLayer(x0, 0, x0 + bw, s.h, null);          // the edge: the picture, faded left to right
-                c.drawBitmap(f, 0, 0, null);
+                pic(c, s, j + 1);
                 edge.setShader(new LinearGradient(x0, 0, x0 + bw, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
                 c.drawRect(x0, 0, x0 + bw, s.h, edge);
                 c.restoreToCount(l);
             }
+        }
+
+        /** Lock picture j: its still, and its moving picture's current frame over it. */
+        void pic(Canvas c, Scene s, int j) {
+            c.drawBitmap(s.frames[j], 0, 0, null);
+            Anim a = s.anims == null ? null : s.anims[j];
+            if (a != null) c.drawBitmap(a.at(SystemClock.uptimeMillis()), null, a.dst, smooth);
         }
 
         // ---- loading ----
@@ -352,11 +410,13 @@ public class LensWallpaper extends WallpaperService {
                 JSONArray fr = man.getJSONObject("normal").getJSONArray("frames");
                 List<String> files = new ArrayList<>();
                 List<Integer> pos = new ArrayList<>();
+                List<JSONObject> anim = new ArrayList<>();
                 for (int i = 0; i < fr.length(); i++) {
                     JSONObject f = fr.getJSONObject(i);
                     if (f.has("file")) {                       // a character entry has no picture of its own: left out
                         files.add(f.getString("file"));
                         pos.add(f.getInt("pos"));
+                        anim.add(f.optJSONObject("anim"));
                     }
                 }
                 if (files.isEmpty()) continue;
@@ -367,6 +427,27 @@ public class LensWallpaper extends WallpaperService {
                     s.frames[i] = cover(dir, files.get(i), w, h);
                     far = Math.max(far, Math.abs(pos.get(i)));
                     if (Math.abs(pos.get(i)) < Math.abs(pos.get(centre))) centre = i;
+                }
+                // moving pictures: their rect is in fractions of the picture (manifest size), placed as cover() places it
+                JSONArray size = man.optJSONArray("size");
+                for (int i = 0; i < n; i++) {
+                    JSONObject am = anim.get(i);
+                    if (am == null || size == null) continue;
+                    if (s.anims == null) s.anims = new Anim[n];
+                    Anim a = new Anim();
+                    JSONArray fs = am.getJSONArray("files"), r = am.getJSONArray("rect");
+                    a.jpg = new byte[fs.length()][];
+                    for (int k = 0; k < fs.length(); k++) {
+                        String name = fs.getString(k);
+                        if (!name.matches("[\\w.-]+")) throw new IOException("bad file name " + name);
+                        try (InputStream in = dir.open(name)) { a.jpg[k] = readAll(in); }
+                    }
+                    a.durMs = Math.max(1, Math.round(am.getDouble("dur") * 1000));
+                    float pw = (float) size.getDouble(0), ph = (float) size.getDouble(1), k = Math.max(w / pw, h / ph);
+                    float ox = (w - pw * k) / 2, oy = (h - ph * k) / 2;
+                    a.dst = new RectF(ox + (float) r.getDouble(0) * pw * k, oy + (float) r.getDouble(1) * ph * k,
+                            ox + (float) (r.getDouble(0) + r.getDouble(2)) * pw * k, oy + (float) (r.getDouble(1) + r.getDouble(3)) * ph * k);
+                    s.anims[i] = a;
                 }
                 // bounds(pos)
                 float wd = 2 * RANGE / (2 * far + 1);

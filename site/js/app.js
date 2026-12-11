@@ -483,7 +483,7 @@ function count(kind, roles) {
 }
 // a moving picture on the lock screen as its loop: JPEG frames at the screen's size (vt.FPS a second), taken one loop
 // after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
-async function frames(k, dev) {
+async function frames_(k, dev) {
   if (!(artOf(k) || {}).vt) return null;
   await need(k);
   const I = imgs[k], v = I.vt, n = Math.min(Math.round(v.dur * vt.FPS), vt.MAX), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
@@ -517,7 +517,7 @@ async function build(variant = $('ios').value) {
   const made = await assemble({
     cfg, target, model: model[target], lock: F.map(f => ({ pos: f.p, k: f.k })), unlock: unlock[target], home: home[target], aod: aod[target], text: text[target],
     picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
-    animated: frames,
+    animated: frames_,
     character: async id => { await need('ch:' + id); return C('ch:' + id); },
     textPng: async () => new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer()),
   });
@@ -530,8 +530,15 @@ async function android() {
   if (!F.length) throw new Error('잠금화면에 그림을 한 장은 넣어 주세요');
   status('만드는 중...');
   const files = {}, pic = async (k, name) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); files[name] = await png(V.ctx.canvas)(); return name; };
-  const frames = [];
-  for (const [n, f] of F.entries()) frames.push({ kind: 'picture', id: f.k, file: await pic(f.k, `normal${n + 1}_${f.k}.png`), pos: f.p });
+  const frames = [], whole = { size: size(), bandPicture: c => c };      // Android takes pictures at the model's size
+  for (const [n, f] of F.entries()) {
+    const e = { kind: 'picture', id: f.k, file: await pic(f.k, `normal${n + 1}_${f.k}.png`), pos: f.p }, m = await frames_(f.k, whole);
+    if (m) {           // a moving picture: its loop as JPEGs over rect (fractions of the picture), still = its first frame
+      e.anim = { dur: m.dur, rect: m.rect || [0, 0, 1, 1], files: m.frames.map((b, i) => (files[`normal${n + 1}_${f.k}_${String(i).padStart(3, '0')}.jpg`] = b, `normal${n + 1}_${f.k}_${String(i).padStart(3, '0')}.jpg`)) };
+      files[e.file] = await png(m.first)();
+    }
+    frames.push(e);
+  }
   const h = home[target] && !isCh(home[target]) ? { kind: 'picture', id: home[target], file: await pic(home[target], `home_${home[target]}.png`) } : null;
   if (text[target]) files['text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
   const manifest = { target, size: size(), text: text[target] ? 'text.png' : null,
