@@ -46,8 +46,8 @@ import java.util.List;
  * A composition (manifest.json + PNGs) as a live wallpaper. It comes from the composition file the app loaded
  * (the site's Android export, unpacked into files/composition/), else from the APK itself (assets/<target>/, the local
  * tool's build: `python make_new.py compose <target>`):
- *   lock screen  the lock pictures, switched by left/right tilt behind a sweeping band of fine lines, exactly the
- *                geometry of make_tendies.py lens()/bounds(); the fixed text on top, never striped.
+ *   lock screen  the lock pictures, switched by left/right tilt like a lenticular card: the next picture fades in
+ *                through fine vertical lines, then whole (the site's caml.js lens()/bounds()); the fixed text on top.
  *   home screen  manifest "home" picture, else the lock picture seen at rest; no tilt, no text.
  * Which of the two is showing comes from KeyguardManager.
  */
@@ -55,7 +55,7 @@ public class LensWallpaper extends WallpaperService {
     // make_tendies.py
     static final float RANGE = 0.27f;   // tilt (0..1) by which the outermost lock picture is reached
     static final float SWEEP = 0.5f;    // share of one position's tilt stretch that the switch to the next picture takes
-    static final float BAND = 0.16f;    // width of the sweeping band of fine lines, as a share of the canvas width
+    static final float LINE_DP = 3f;    // lenticular lines: this wide on, this wide off (3 pt in caml.js lines())
     // Android only. iOS hands the wallpaper a tilt of -1..+1 without saying which angle 1 is; a quarter turn is assumed.
     static final float FULL_TILT_DEG = 90f;
     static final long FADE_MS = 350;    // lock picture -> home picture once the keyguard is gone
@@ -122,15 +122,15 @@ public class LensWallpaper extends WallpaperService {
         long stamp;
         int w, h;
         Bitmap[] frames;        // lock pictures, left tilt .. right tilt
-        BitmapShader[] shaders; // the same pictures, for drawing through the comb
+        BitmapShader[] shaders; // the same pictures, for drawing through the lines
         float[] bs;             // tilt at the middle of each switch
         float s;                // tilt span of one switch
-        Bitmap comb, text, home;
+        Bitmap lines, text, home;
     }
 
     class LensEngine extends Engine implements SensorEventListener {
         final Handler main = new Handler(Looper.getMainLooper());
-        final Paint through = new Paint(), fadePaint = new Paint();
+        final Paint through = new Paint(), plain = new Paint(), fadePaint = new Paint();
         final RectF dst = new RectF();
         final float[] g = new float[3];
         SensorManager sensors;
@@ -311,27 +311,31 @@ public class LensWallpaper extends WallpaperService {
         }
 
         /**
-         * make_tendies.py lens(): the leftmost picture is the base. Every next one stays put on screen and is uncovered
-         * from the right as the tilt grows: first through a narrow band masked into fine lines, then plainly.
+         * caml.js lens(): the leftmost picture is the base, every next one twice above it. Tilting into a switch first
+         * fades the next picture in through fine lines (the two interlace like a lenticular card), then fades it in whole.
          */
         void lens(Canvas c, Scene s) {
-            float band = s.comb.getWidth(), m = (s.w + band) / s.s;      // m: window speed, px per unit tilt
+            float half = s.s / 2;
             int n = s.bs.length, base = 0;
-            float[] left = new float[n];                                 // left edge of each picture's band
-            for (int j = 0; j < n; j++) {
-                left[j] = Math.round(s.w - m * (tilt - (s.bs[j] - s.s / 2)));
-                if (left[j] + band <= 0) base = j + 1;                   // this picture already covers the screen
-            }
+            for (int j = 0; j < n; j++) if (tilt >= s.bs[j] + half) base = j + 1;     // already whole: hides what is below
             c.drawBitmap(s.frames[base], 0, 0, null);
-            for (int j = base; j < n && left[j] < s.w; j++) {
-                through.setShader(s.shaders[j + 1]);
-                dst.set(left[j], 0, left[j] + band, s.h);
-                c.drawBitmap(s.comb, null, dst, through);                // alpha-only bitmap: colour comes from the shader
-                c.save();
-                c.clipRect(left[j] + band, 0, s.w, s.h);
-                c.drawBitmap(s.frames[j + 1], 0, 0, null);
-                c.restore();
+            dst.set(0, 0, s.w, s.h);
+            for (int j = base; j < n; j++) {
+                float a1 = clamp((tilt - (s.bs[j] - half)) / half), a2 = clamp((tilt - s.bs[j]) / half);
+                if (a1 > 0 && a2 < 1) {
+                    through.setShader(s.shaders[j + 1]);
+                    through.setAlpha(Math.round(a1 * 255));
+                    c.drawBitmap(s.lines, null, dst, through);           // alpha-only bitmap: colour comes from the shader
+                }
+                if (a2 > 0) {
+                    plain.setAlpha(Math.round(a2 * 255));
+                    c.drawBitmap(s.frames[j + 1], 0, 0, plain);
+                }
             }
+        }
+
+        float clamp(float v) {
+            return Math.max(0, Math.min(1, v));
         }
 
         // ---- loading ----
@@ -374,9 +378,8 @@ public class LensWallpaper extends WallpaperService {
                 s.bs = new float[n - 1];
                 for (int i = 0; i < n - 1; i++) s.bs[i] = (pos.get(i) + pos.get(i + 1)) / 2f * wd;
                 s.s = SWEEP * wd;
-                // lens(): band and line width in points there, dp here
-                float dp = getResources().getDisplayMetrics().density;
-                s.comb = comb(Math.round(BAND * w), Math.round(Math.max(2, Math.round(w / dp / 344)) * dp));
+                // lines(): 3 pt there, 3 dp here
+                s.lines = lines(w, Math.max(1, Math.round(LINE_DP * getResources().getDisplayMetrics().density)));
 
                 if (!man.isNull("text")) s.text = cover(dir, man.getString("text"), w, h);
                 String home = file(man, "home");   // the swipe-up entry is iOS only: the tool hides it for Android
@@ -419,17 +422,11 @@ public class LensWallpaper extends WallpaperService {
             return out;
         }
 
-        /**
-         * make_tendies.py comb(): alpha of the sweeping band, one row. Vertical lines q px apart that grow from nothing
-         * on the left to solid on the right over a faint ramp, so old and new picture interlace like under a lens.
-         */
-        Bitmap comb(int band, int q) {
-            byte[] row = new byte[band];
-            for (int x = 0; x < band; x++) {
-                float c = (x / q + 0.5f) * q / band;            // centre of this line, 0..1 across the band
-                row[x] = (byte) (x % q >= q * (1 - c) ? 255 : Math.round(140f * x / band));
-            }
-            Bitmap b = Bitmap.createBitmap(band, 1, Bitmap.Config.ALPHA_8);
+        /** caml.js lines(): alpha of fine vertical lines across the screen, one row, q px on and q px off. */
+        Bitmap lines(int w, int q) {
+            byte[] row = new byte[w];
+            for (int x = 0; x < w; x++) row[x] = (byte) (x % (2 * q) < q ? 255 : 0);
+            Bitmap b = Bitmap.createBitmap(w, 1, Bitmap.Config.ALPHA_8);
             b.copyPixelsFromBuffer(ByteBuffer.wrap(row));
             return b;
         }
