@@ -6,6 +6,7 @@ Astrae Oratio 그림과 캐릭터로 아이폰·아이패드 배경화면을 만
 - 기울기·밀기·AOD 미리보기, 기기 화면(다이내믹 아일랜드·시계) 표시
 - 기기 해상도 PNG 내보내기
 - 효과가 들어간 배경화면 파일(.tendies) 내보내기: iOS 27(Erosion)용, iOS 26 이하(Nugget)용
+- Android: 잠금화면·홈 화면 구성 파일(.zip) 내보내기와 그것을 읽는 라이브 배경화면 앱(아래 "Android 앱")
 - 구성은 브라우저 저장소(localStorage)에 저절로 저장
 
 비영리 팬 제작물이다. 그림과 캐릭터의 권리는 권리자에게 있다(©Dynamis One Licensed to NC Corporation). 권리자 요청이 오면 바로 내린다(아래 "내리는 법").
@@ -50,6 +51,27 @@ tools/
 - `desktop/build.py`: PyInstaller로 `desktop/dist/AstraeWallpaper/`(실행 파일 + 그림)와 그 zip을 만든다. 깨끗한 venv에서 돌린다(파일 머리말).
 
 Impactor 로그인(Apple ID), 기기로 파일 옮기기, Erosion 안에서 누르는 일은 프로그램이 대신하지 못한다. 기기에는 읽기만 한다. Erosion에 직접 써 넣는 방법은 시험해 봤지만 iOS가 Erosion 설정을 예전 값으로 되돌려 버려서 뺐다.
+
+## Android 앱
+
+`.tendies`는 iOS 전용이라 Android는 라이브 배경화면 앱(`android/`, Java, 의존성 없음)이 그린다. 앱은 그림을 담지 않고, 사이트가 만든 구성 파일을 불러온다. 그래서 그림을 바꿔도 앱을 다시 빌드하거나 올릴 필요가 없다.
+
+- 사이트: 버전 메뉴에서 `Android`를 고르면 밀어 올릴 때·꺼진 화면 칸이 숨고, 캐릭터는 잠금화면에 못 넣는다. 배경화면 파일 만들기는 `app.js`의 `android()`로 `astrae_<기기>_android.zip`을 만든다: `manifest.json`(로컬 툴 `make_new.compose`와 같은 모양) + 잠금화면 그림 PNG(`normal<n>_<id>.png`) + 문구 레이어(`text.png`, .tendies와 같은 흰 글자) + 홈 그림(`home_<id>.png`). 통계에는 종류 `android`로 센다.
+- 앱(`MainActivity`): 구성 파일 불러오기(파일 선택, 또는 zip을 이 앱으로 열기) → `files/composition/`에 풀고 검사한 뒤 바꿔 넣는다. 배경화면으로 지정 버튼은 시스템의 라이브 배경화면 화면을 연다.
+- 배경화면(`LensWallpaper`): 잠금화면은 `caml.js`의 `bounds()`·`lens()`와 같은 전환 지점과 줄무늬 띠(`RANGE`·`SWEEP`·`BAND`는 `make_tendies.py` 값을 옮겨 적었다), 그 위에 문구. 홈 화면은 홈 그림, 없으면 가운데 그림. 잠금 여부는 `KeyguardManager`, 기울기는 가속도계로 화면 가로축이 기운 각도를 90도 = 1로 본다(`FULL_TILT_DEG`, 실기기로 맞춰야 한다). 새 구성 파일을 불러오면 다음에 화면에 보일 때 다시 읽는다.
+- 구성 파일이 없으면 APK 안의 `assets/<ipad|iphone>/`를 읽는다. 로컬 배경화면 툴(`wallpaper/android/`, 같은 Java 사본)이 이 방식으로 구성을 넣어 빌드한다.
+- 안 되는 것: 밀어 올리는 정도에 맞춘 컷인(Android가 알려 주지 않는다), 잠금화면 캐릭터, AOD. 삼성 등 일부 기기는 다른 앱의 라이브 배경화면을 잠금화면에 못 쓰게 한다.
+
+빌드(이 PC, 오프라인: Gradle 9.4.1·Android 플러그인 9.2.1이 `C:\Android\gradle` 캐시에, SDK가 `C:\Android\sdk`에 있다):
+
+```
+python tools/build_apk.py            # 배포용: 고정 키로 서명해 site/android/astrae-wallpaper.apk
+python tools/build_apk.py --debug    # 시험용: 이 PC의 디버그 키
+```
+
+`site/android/`는 빌드 결과라 git에 넣지 않는다. 배포 전에 위 명령을 먼저 돌린다. 서명 키는 저장소 밖에 둔다: `C:\Android\gradle\gradle.properties`에 `ASTRAE_STORE_FILE`, `ASTRAE_KEY_ALIAS`, `ASTRAE_STORE_PASSWORD`, `ASTRAE_KEY_PASSWORD`. 키를 잃으면 이미 설치한 사람은 앱을 지우고 다시 설치해야 한다.
+
+확인(2026-12-11, 에뮬레이터 Android 15, 1080x2400): 사이트에서 아이폰 구성(그림 3장 + 홈 그림)을 zip으로 만들어 앱에서 불러오고, 배경화면 지정 → 잠금화면에서 가속도 값을 바꿔 가운데·왼쪽·띠·오른쪽 그림, 잠금 해제 후 홈 그림, 다른 zip을 다시 불러왔을 때 홈 그림이 바뀌는 것까지 봤다. 실기기는 아직이다.
 
 ## 로컬에서 띄우기
 

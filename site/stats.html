@@ -9,7 +9,7 @@
   :root {
     --bg: #0B1120; --panel: #0F172A; --card: #1B2336; --muted: #272F42; --border: #334155; --fg: #F8FAFC; --fg-2: #94A3B8; --r: 8px;
     --grid: #1E293B; --axis: #334155;
-    --s1: #338ced; --s2: #e76624; --s3: #00a888;      /* file iOS 27 · file iOS 26 · PNG (validated on --panel) */
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #a56be0;      /* file iOS 27 · file iOS 26 · PNG (validated on --panel) · Android file */
   }
   * { box-sizing: border-box; } [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 Inter, system-ui, "Malgun Gothic", sans-serif; }
@@ -80,7 +80,7 @@
 // Dashboard of the counters kept by functions/api/made.js, for the site owner only (functions/api/stats.js checks a key). Names and thumbnails come from assets/config.json;
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
-const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['png', 'PNG 그림', '--s3']];
+const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['png', 'PNG 그림', '--s3'], ['android', '구성 파일 · Android', '--s4']];
 const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['home', '홈 화면'], ['aod', '꺼진 화면'], ['png', 'PNG']];
 const num = n => n.toLocaleString('ko-KR');
 const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
@@ -194,7 +194,7 @@ function render() {
 // one row per exported composition: the five lock-screen slots (left tilt .. right tilt), swipe-up, AOD
 function combos(known) {
   const card = el('div', { class: 'card' }), KIND = Object.fromEntries(KINDS.map(k => [k[0], k]));
-  const SHORT = { png: 'PNG', ios27: 'iOS 27', ios26: 'iOS 26 이하' };
+  const SHORT = { png: 'PNG', ios27: 'iOS 27', ios26: 'iOS 26 이하', android: 'Android' };
   const pic = (id, cls = '') => {
     const k = id && known.get(id);
     if (!k) return el('span', { class: 's none' + cls, title: id ? '지금은 없는 그림' : '빈 칸' });
