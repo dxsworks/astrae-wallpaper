@@ -10,7 +10,11 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Shader;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -50,7 +54,8 @@ import java.util.List;
 public class LensWallpaper extends WallpaperService {
     // make_tendies.py
     static final float RANGE = 0.21f;   // tilt (0..1) by which the outermost lock picture is reached (make_tendies 0.27 x the site's lens_range 0.24 / range 0.31)
-    static final float SWEEP = 0.5f;    // share of one position's tilt stretch that the crossfade to the next picture takes (the site's config.json sweep)
+    static final float SWEEP = 0.5f;    // share of one position's tilt stretch that the sweep to the next picture takes (the site's config.json sweep)
+    static final float EDGE = 0.256f;   // soft edge of the sweep, share of the screen width (the site's caml.js SOFT 1.6 x config.json band 0.16)
     // Android only. iOS hands the wallpaper a tilt of -1..+1 without saying which angle 1 is; a quarter turn is assumed.
     static final float FULL_TILT_DEG = 90f;
     static final long FADE_MS = 350;    // lock picture -> home picture once the keyguard is gone
@@ -124,7 +129,8 @@ public class LensWallpaper extends WallpaperService {
 
     class LensEngine extends Engine implements SensorEventListener {
         final Handler main = new Handler(Looper.getMainLooper());
-        final Paint plain = new Paint(), fadePaint = new Paint();
+        final Paint fadePaint = new Paint(), edge = new Paint();
+        { edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
         final float[] g = new float[3];
         SensorManager sensors;
         KeyguardManager keyguard;
@@ -303,7 +309,8 @@ public class LensWallpaper extends WallpaperService {
             }
         }
 
-        /** caml.js lens(): the leftmost picture is the base, every next one above it, fading in over its switch span. */
+        /** caml.js lens(): the leftmost picture is the base, every next one above it, sweeping in from the right behind a
+         *  soft edge (clear -> solid over EDGE of the width) over its switch span. */
         void lens(Canvas c, Scene s) {
             int n = s.bs.length, base = 0;
             float[] a = new float[n];
@@ -312,9 +319,19 @@ public class LensWallpaper extends WallpaperService {
                 if (a[j] >= 1) base = j + 1;                             // already whole: hides what is below
             }
             c.drawBitmap(s.frames[base], 0, 0, null);
+            float bw = EDGE * s.w;
             for (int j = base; j < n && a[j] > 0; j++) {
-                plain.setAlpha(Math.round(a[j] * 255));
-                c.drawBitmap(s.frames[j + 1], 0, 0, plain);
+                Bitmap f = s.frames[j + 1];
+                float x0 = s.w - a[j] * (s.w + bw);                      // left side of the soft edge
+                c.save();
+                c.clipRect(x0 + bw, 0, s.w, s.h);                       // solid right of the edge
+                c.drawBitmap(f, 0, 0, null);
+                c.restore();
+                int l = c.saveLayer(x0, 0, x0 + bw, s.h, null);          // the edge: the picture, faded left to right
+                c.drawBitmap(f, 0, 0, null);
+                edge.setShader(new LinearGradient(x0, 0, x0 + bw, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
+                c.drawRect(x0, 0, x0 + bw, s.h, edge);
+                c.restoreToCount(l);
             }
         }
 
