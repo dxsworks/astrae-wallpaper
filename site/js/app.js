@@ -2,6 +2,7 @@
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
 import { Dev, assemble, canvas, png } from './caml.js';
 import { pack, zip } from './tendies.js';
+import * as mine from './mine.js';
 
 const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드' };
 const CH_OPEN = 0.3;       // character as a still picture: eyes open, cut-in bands not in yet
@@ -27,7 +28,7 @@ const isCh = k => typeof k === 'string' && k.startsWith('ch:');
 const cur = () => ch ? 'ch:' + ch : art;                      // what the canvas shows now
 const artOf = k => cfg.arts.find(a => a.id === k);
 const nameOf = k => !k ? '' : isCh(k) ? (cfg.chars.find(c => c.id === k.slice(3)) || {}).name || k : (artOf(k) || {}).label || k;
-const thumbOf = k => isCh(k) ? `assets/thumb/ch_${k.slice(3)}.jpg` : `assets/thumb/${k}.jpg`;
+const thumbOf = k => isCh(k) ? `assets/thumb/ch_${k.slice(3)}.jpg` : (artOf(k) || {}).thumb || `assets/thumb/${k}.jpg`;
 const chOf = k => isCh(k) ? k.slice(3) : null;
 const C = k => chars.get(target + chOf(k)).data;              // a loaded character on this device
 const filled = () => lens[target].map((k, i) => k && { k, p: i - 1 }).filter(Boolean);       // p = position, -1 .. +1
@@ -71,10 +72,10 @@ const changed = () => { save(); show(); };
 async function init() {
   cfg = await (await fetch('assets/config.json')).json();
   for (const t in cfg.models) model[t] = Object.keys(cfg.models[t])[0];
+  for (const p of await mine.list()) cfg.arts.push(own(p));
   restore();
   art = cfg.arts.find(here).id;
-  $('arts').innerHTML = cfg.arts.map(a => `<button data-a="${a.id}" title="${a.label}"><img src="assets/thumb/${a.id}.jpg" alt="${a.label}" loading="lazy"></button>`).join('');
-  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { stop(); ch = null; art = b.dataset.a; show(); });
+  arts();
   $('targets').innerHTML = ['iphone', 'ipad'].filter(t => t in cfg.models).map(t => `<button data-t="${t}">${NAMES[t]}</button>`).join('');
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { stop(); target = b.dataset.t; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); });
   if (cfg.chars.length) {
@@ -84,6 +85,42 @@ async function init() {
   }
   await show();
 }
+
+// ---- your own pictures (mine.js): + first, then yours (newest first), then the site's
+const own = p => ({ id: p.id, label: '내 사진', auto: true, mine: true, src: URL.createObjectURL(p.blob), thumb: URL.createObjectURL(p.thumb) });
+function arts() {
+  const btn = a => `<button data-a="${a.id}" title="${a.label}"><img src="${thumbOf(a.id)}" alt="${a.label}" loading="lazy">` +
+    (a.mine ? `<i class="del" data-del="${a.id}" role="button" tabindex="0" title="내 사진 지우기" aria-label="내 사진 지우기">${CLOSE.slice(3, -4)}</i>` : '') + '</button>';
+  $('arts').innerHTML = `<button id="addArt" class="add" title="내 사진 넣기 · 이 브라우저에만 저장돼요" aria-label="내 사진 넣기">${PLUS}</button>` +
+    [...cfg.arts.filter(a => a.mine).reverse(), ...cfg.arts.filter(a => !a.mine)].map(btn).join('');
+  $('addArt').onclick = () => $('file').click();
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { stop(); ch = null; art = b.dataset.a; show(); });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = b.onkeydown = e => {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.stopPropagation(); e.preventDefault(); drop(b.dataset.del);
+  });
+}
+function drop(id) {          // take one of your pictures out of the list and out of every slot
+  if (!confirm('이 사진을 목록과 구성에서 지울까요?')) return;
+  const a = artOf(id); cfg.arts.splice(cfg.arts.indexOf(a), 1); URL.revokeObjectURL(a.src); URL.revokeObjectURL(a.thumb); delete imgs[id];
+  for (const t in rects) {
+    delete rects[t][id]; lens[t] = lens[t].map(k => k === id ? null : k);
+    for (const o of [unlock, aod, home]) if (o[t] === id) o[t] = null;
+  }
+  if (art === id) art = cfg.arts.find(here).id;
+  mine.remove(id); arts(); changed();
+}
+$('file').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    try {
+      status('사진 불러오는 중...', true);
+      const p = await mine.add(f); cfg.arts.push(own(p)); stop(); ch = null; art = p.id;
+      status(p.kept ? '' : '사진을 이 브라우저에 저장하지 못했어요. 새로고침하면 사라져요');
+    } catch (err) { status(err.message); }
+  }
+  arts(); show();
+};
 
 // one tile = one place in the composition: empty (+ puts what is on screen there) or filled (click removes it)
 function tile(k, attr, mid) {       // mid = the centre position of the lock screen
@@ -171,7 +208,7 @@ function character(id) {
 async function need(k) {     // load whatever a key needs to be drawn
   if (!k) return;
   if (isCh(k)) await character(k.slice(3));
-  else if (!imgs[k]) imgs[k] = await load(`assets/art/${k}.webp`);
+  else if (!imgs[k]) imgs[k] = await load((artOf(k) || {}).src || `assets/art/${k}.webp`);
 }
 const ovUrl = kind => `assets/text/${kind}_${target}_${model[target]}.png`;
 
@@ -379,9 +416,11 @@ function picture() {
 }
 // anonymous count of what was made (functions/api/made.js): which pictures in which slot, nothing about the person
 function count(kind, roles) {
+  const pub = k => k && (artOf(k) || {}).mine ? 'mine' : k;      // your own pictures are counted as 'mine', nothing more
+  roles = Object.fromEntries(Object.entries(roles).map(([r, a]) => [r, a.map(pub)]));
   const combo = kind === 'png' ? { png: roles.png, text: text[target] }
-    : kind === 'android' ? { lock: lens[target].map(k => isCh(k) ? null : k), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: text[target] }
-    : { lock: lens[target], unlock: unlock[target], aod: aod[target], ...(home[target] ? { home: home[target] } : {}), text: text[target] };
+    : kind === 'android' ? { lock: lens[target].map(k => isCh(k) ? null : pub(k)), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: text[target] }
+    : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: text[target] };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)

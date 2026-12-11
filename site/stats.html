@@ -197,7 +197,7 @@ function combos(known) {
   const SHORT = { png: 'PNG', ios27: 'iOS 27', ios26: 'iOS 26 이하', android: 'Android' };
   const pic = (id, cls = '') => {
     const k = id && known.get(id);
-    if (!k) return el('span', { class: 's none' + cls, title: id ? '지금은 없는 그림' : '빈 칸' });
+    if (!k) return el('span', { class: 's none' + cls, title: id === 'mine' ? '내 사진' : id ? '지금은 없는 그림' : '빈 칸' });
     return el('img', { class: 's' + cls, src: k.thumb, alt: k.name, title: k.name, loading: 'lazy' });
   };
   const groups = new Map();                    // one row per device + composition; file kind and model are listed inside it

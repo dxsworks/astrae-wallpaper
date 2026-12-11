@@ -41,10 +41,15 @@
   #chars { grid-template-columns: repeat(6, 1fr); } #chars button { aspect-ratio: 9 / 18; }
   .dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #000a; }
   .thumbs button.off img { opacity: .2; }
+  #arts .add { background: transparent; border: 1px dashed var(--border); color: var(--fg-2); display: grid; place-items: center; }
+  #arts .add:hover { color: var(--fg); border-color: var(--fg-2); }
+  #arts .add svg, .del svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+  .del { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #000b; color: var(--fg); }
+  .del svg { width: 14px; height: 14px; }
 
   .switch { display: flex; align-items: center; gap: 6px; height: 36px; cursor: pointer; white-space: nowrap; }
   .switch input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
-  /* the composition: lock screen (5 positions) | swipe up | screen off */
+  /* the composition: lock screen (3 positions) | swipe up | screen off */
   .roles { display: flex; gap: 20px; align-items: flex-start; max-width: 100%; overflow-x: auto; }
   .rl { font-size: 13px; font-weight: 600; white-space: nowrap; margin-bottom: 4px; }
   .rl span { color: var(--fg-2); font-weight: 400; margin-left: 6px; }
@@ -104,6 +109,7 @@
     <section>
       <h2>배경 그림</h2>
       <div id="arts" class="thumbs"></div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
     </section>
     <section id="charBox" hidden>
       <h2>캐릭터 <span id="charName"></span></h2>
