@@ -25,8 +25,7 @@
   [hidden] { display: none !important; }
 
   aside { width: 336px; flex: none; background: var(--panel); border-right: 1px solid var(--muted); display: flex; flex-direction: column; }
-  .scroll { flex: 1; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; }
-  h1 { font-size: 18px; font-weight: 600; margin: 0 0 14px; }
+  .scroll { flex: 1; overflow: auto; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 20px; }
   h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
   h2 span { color: var(--fg-2); font-weight: 400; }
   .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--card); padding: 4px; border-radius: 10px; margin-bottom: 8px; }
@@ -42,20 +41,15 @@
   #chars { grid-template-columns: repeat(6, 1fr); } #chars button { aspect-ratio: 9 / 18; }
   .dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #000a; }
   .thumbs button.off img { opacity: .2; }
-  .help { margin: 0; padding-left: 18px; color: var(--fg-2); font-size: 13px; display: grid; gap: 6px; }
-  .help b { color: var(--fg); font-weight: 600; }
 
   .switch { display: flex; align-items: center; gap: 6px; height: 36px; cursor: pointer; white-space: nowrap; }
   .switch input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   /* the composition: lock screen (5 positions) | swipe up | screen off */
   .roles { display: flex; gap: 20px; align-items: flex-start; max-width: 100%; overflow-x: auto; }
-  .rl { font-size: 13px; font-weight: 600; white-space: nowrap; margin-bottom: 6px; }
+  .rl { font-size: 13px; font-weight: 600; white-space: nowrap; margin-bottom: 4px; }
   .rl span { color: var(--fg-2); font-weight: 400; margin-left: 6px; }
   .tiles { display: flex; gap: 6px; }
-  .axis { display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 4px; font-size: 12px; color: var(--fg-2); white-space: nowrap; }
-  .axis b { color: var(--accent); font-weight: 600; padding: 0 8px; } .axis span:last-child { text-align: right; }
-  .axis.one { display: block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; }
-  .tile { width: 46px; flex: none; aspect-ratio: 3 / 4; height: auto; padding: 0; position: relative; overflow: hidden; border-radius: 6px; background: transparent; border: 1px dashed var(--border); display: grid; place-items: center; color: var(--fg-2); }
+  .tile { width: 38px; flex: none; aspect-ratio: 3 / 4; height: auto; padding: 0; position: relative; overflow: hidden; border-radius: 6px; background: transparent; border: 1px dashed var(--border); display: grid; place-items: center; color: var(--fg-2); }
   .tile.ghost { opacity: .4; }
   .tile.full { border: 0; background: #000; }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -65,7 +59,7 @@
   .tile.mid { border-color: var(--accent); color: var(--accent); }          /* centre = what you see holding the phone still */
   .tile.mid.full { outline: 2px solid var(--accent); }
 
-  .topbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 20px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--muted); }
+  .topbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; padding: 8px 20px; background: var(--panel); border-bottom: 1px solid var(--muted); }
   .topbar .acts { margin-left: auto; align-self: flex-end; display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
   .work { flex: 1; min-height: 0; display: flex; }
   .row { display: flex; gap: 6px; align-items: center; }
@@ -73,7 +67,7 @@
   #status { position: fixed; left: 16px; bottom: 48px; width: 304px; max-width: calc(100vw - 32px); z-index: 5; margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--card); border: 1px solid var(--border); padding: 10px; border-radius: var(--r); max-height: 120px; overflow: auto; box-shadow: 0 8px 24px #0008; }
 
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
-  #what { color: var(--fg-2); font-size: 13px; }
+  #what { color: var(--fg-2); font-size: 13px; } #what:empty { display: none; }
   canvas { max-width: min(100%, calc(100vw - 370px)); max-height: calc(100vh - 130px - var(--top, 120px) - var(--foot, 36px)); border-radius: 4px; box-shadow: 0 0 0 1px var(--muted), 0 12px 40px #0009; cursor: grab; background: #000; touch-action: none; }
   canvas.drag { cursor: grabbing; } canvas.fixed { cursor: default; }
   canvas.device { background: transparent; box-shadow: none; border-radius: 0; filter: drop-shadow(0 12px 30px #000a); }
@@ -82,7 +76,7 @@
   #bar input[type=range] { width: 150px; }
   #bar output { width: 40px; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
   footer { flex: none; padding: 8px 20px; background: var(--panel); border-top: 1px solid var(--muted); color: var(--fg-2); font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
-  a.guide { font-size: 13px; color: var(--fg-2); text-underline-offset: 3px; white-space: nowrap; } a.guide:hover, .help a:hover { color: var(--fg); } .help a { color: inherit; text-underline-offset: 3px; }
+  a.guide { font-size: 13px; color: var(--fg-2); text-underline-offset: 3px; white-space: nowrap; } a.guide:hover { color: var(--fg); }
   footer a { color: inherit; text-underline-offset: 3px; } footer a:hover { color: var(--fg); }
   @media (max-width: 760px) {
     body { height: auto; } .work { flex-direction: column; } main { order: -1; } aside { width: auto; border-right: 0; border-top: 1px solid var(--muted); }
@@ -106,27 +100,16 @@
 <aside>
   <div class="scroll">
     <section>
-      <h1>배경화면 구성</h1>
       <div class="seg" id="targets" role="group" aria-label="기기"></div>
       <select id="model" aria-label="기종"></select>
     </section>
     <section>
-      <h2>배경 그림 <span id="artName"></span></h2>
+      <h2>배경 그림</h2>
       <div id="arts" class="thumbs"></div>
     </section>
     <section id="charBox" hidden>
       <h2>캐릭터 <span id="charName"></span></h2>
       <div id="chars" class="thumbs"></div>
-    </section>
-    <section>
-      <h2>쓰는 법</h2>
-      <ol class="help">
-        <li>그림이나 캐릭터를 고르고, 그림은 끌거나 휠로 위치를 맞춰요.</li>
-        <li>위쪽 <b>+</b> 칸을 눌러 잠금화면·밀어 올릴 때·꺼진 화면에 넣어요. 잠금화면에 여러 장을 넣으면 기울일 때 바뀌어요.</li>
-        <li><b>PNG 저장</b>은 그림 한 장이에요. 사진 앱에 넣고 배경화면으로 지정하면 돼요.</li>
-        <li><b>배경화면 파일</b>(.tendies)에는 기울기·밀기 효과가 들어가요. iOS 27은 Erosion, iOS 26 이하는 Nugget 같은 도구로 적용해요. Apple 공식 방법이 아니라서, 쓰기 전에 기기를 꼭 백업하세요. 버전별 방법은 <a href="guide.html">적용 가이드</a>에 있어요.</li>
-        <li>구성은 이 브라우저에 저절로 저장돼요. 내려받을 때는 고른 그림과 기종만 횟수로 세고, 누가 만들었는지는 기록하지 않아요.</li>
-      </ol>
     </section>
   </div>
 </aside>

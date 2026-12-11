@@ -96,7 +96,6 @@ function marks() {
   const ms = cfg.models[target];
   $('model').hidden = Object.keys(ms).length < 2;
   $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[target] ? 'selected' : ''}>${v} · ${k.replace('x', '×')}</option>`).join('');
-  $('artName').textContent = ch ? '' : nameOf(art);
   $('charName').textContent = ch ? nameOf('ch:' + ch) : '';
   // composition
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
@@ -104,12 +103,12 @@ function marks() {
   $('textOn').checked = text[target];
   const how = !F.length ? '비어 있음' : own ? '캐릭터 · 기울이면 눈을 떠요' : F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
-    `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles">` +
+    `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 2) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 2)).join('') +
-    `</div><div class="axis"><span>← 왼쪽 기울임</span><b>가운데</b><span>오른쪽 기울임 →</span></div></div>` +
-    `<div><div class="rl">밀어 올릴 때</div><div class="tiles">${tile(unlock[target], 'data-role="unlock"')}</div><div class="axis one">${unlock[target] ? nameOf(unlock[target]) : '안 씀'}</div></div>` +
-    `<div><div class="rl">홈 화면</div><div class="tiles">${tile(home[target], 'data-role="home"')}</div><div class="axis one">${home[target] ? nameOf(home[target]) : unlock[target] ? '밀어 올릴 때와 같게' : '잠금화면과 같게'}</div></div>` +
-    (HAS_AOD() ? `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles">${tile(aod[target], 'data-role="aod"')}</div><div class="axis one">${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}</div></div>` : '');
+    `</div></div>` +
+    `<div><div class="rl">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>` +
+    `<div><div class="rl">홈 화면</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : unlock[target] ? '밀어 올릴 때와 같게' : '잠금화면과 같게'}">${tile(home[target], 'data-role="home"')}</div></div>` +
+    (HAS_AOD() ? `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}">${tile(aod[target], 'data-role="aod"')}</div></div>` : '');
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     const k = cur();
@@ -139,7 +138,7 @@ function marks() {
   $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
   cv.classList.toggle('fixed', !edit);
   $('png').disabled = $('tendies').disabled = busy;
-  $('what').textContent = playing ? (aodView ? '미리보기 · 꺼진 화면' : '미리보기 · 잠금화면') : nameOf(cur());
+  $('what').textContent = playing ? (aodView ? '미리보기 · 꺼진 화면' : '미리보기 · 잠금화면') : '';
 }
 
 // ---- loading
@@ -396,6 +395,7 @@ async function build(variant = $('ios').value) {
 $('tendies').onclick = () => working(async () => {
   const out = await build();
   download(out.blob, `astrae_${target}_${$('ios').value}.tendies`);
+  document.dispatchEvent(new Event('astrae:made'));                  // device.js: what to do with the file next
   count($('ios').value, { lock: filled().map(f => f.k), unlock: [unlock[target]].filter(Boolean), aod: [aod[target]].filter(Boolean), home: [home[target]].filter(Boolean) });
   return `배경화면 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
 });
