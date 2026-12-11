@@ -1,0 +1,157 @@
+"""The wallpaper tool as a desktop program: the static site (site/) served from this computer, plus the one thing
+a web page cannot do, talking to an iPhone/iPad over USB.
+
+    python desktop/app.py            (or the packaged AstraeWallpaper.exe, see desktop/build.py)
+
+It opens the tool in the default browser. The page asks this program for the connected device (site/js/device.js):
+  GET  /api/device        -> what is connected: model, iOS version -> which wallpaper file it needs, Developer Mode,
+                             whether Erosion is installed, and the container names Erosion's Settings ask for
+                             (Erosion cannot always find them itself; installation_proxy simply reports them)
+  POST /api/device/send   -> body = a .tendies file, ?name=...: put it in Erosion's Documents folder on the device
+                             (Erosion has file sharing on, so Files shows it under "On My iPad > Erosion")
+  POST /api/made          -> the public site counts what was made here; a local copy counts nothing
+Signing/installing Erosion (Apple ID) and the taps inside Erosion stay with the user.
+"""
+import asyncio, json, os, re, sys, threading, webbrowser
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = os.environ.get('ASTRAE_SITE') or os.path.join(getattr(sys, '_MEIPASS', os.path.dirname(HERE)), 'site')
+APPS = {'posterboard': 'com.apple.PosterBoard', 'phone': 'com.apple.mobilephone'}
+UUID = re.compile('/Application/([0-9A-Fa-f-]{36})')
+
+
+async def connect():
+    from pymobiledevice3.lockdown import create_using_usbmux
+    return await create_using_usbmux()
+
+
+def problem(e):
+    """A connection error as something the user can act on."""
+    n = type(e).__name__
+    if n in ('NoDeviceConnectedError', 'DeviceNotFoundError', 'ConnectionFailedToUsbmuxdError', 'ConnectionRefusedError'):
+        return 'none', '기기가 안 보여요. 케이블로 연결하고 잠금을 풀어 주세요.'
+    if 'Pair' in n or 'Password' in n or 'Trust' in n:
+        return 'trust', '기기 화면에서 "이 컴퓨터를 신뢰"를 누르고 잠금을 풀어 주세요.'
+    return 'error', f'기기 정보를 읽지 못했어요 ({n})'
+
+
+def erosion_of(apps):
+    return next((b for b, a in apps.items() if 'erosion' in (b + str(a.get('CFBundleDisplayName', ''))).lower()), None)
+
+
+async def device():
+    from pymobiledevice3.services.installation_proxy import InstallationProxyService
+    try:
+        ld = await connect()
+    except Exception as e:
+        state, msg = problem(e)
+        return dict(state=state, message=msg)
+    try:
+        kind, ver = ld.product_type or '', ld.product_version
+        v = tuple(int(x) for x in re.findall('[0-9]+', ver)[:2]) + (0, 0)
+        out = dict(state='ok', name=ld.all_values.get('DeviceName', ''), type=kind, version=ver,
+                   target='ipad' if kind.startswith('iPad') else 'iphone',
+                   file=None if v[:2] >= (27, 3) else 'ios27' if v[0] >= 27 else 'ios26')     # 27.3+: no importer works
+        try:
+            out['devmode'] = bool(await ld.get_developer_mode_status())
+        except Exception:
+            out['devmode'] = None
+        async with InstallationProxyService(ld) as ip:
+            out['erosion'] = erosion_of(await ip.get_apps(application_type='User'))
+            found = await ip.get_apps(bundle_identifiers=list(APPS.values()))
+        for key, bundle in APPS.items():
+            m = UUID.search(str(found.get(bundle, {}).get('Container', '')))
+            out[key] = m.group(1) if m else None
+        return out
+    except Exception as e:
+        return dict(state='error', message=problem(e)[1])
+    finally:
+        await ld.close()
+
+
+async def send(name, data):
+    from pymobiledevice3.services.house_arrest import HouseArrestService
+    from pymobiledevice3.services.installation_proxy import InstallationProxyService
+    try:
+        ld = await connect()
+    except Exception as e:
+        return dict(ok=False, message=problem(e)[1])
+    try:
+        async with InstallationProxyService(ld) as ip:
+            erosion = erosion_of(await ip.get_apps(application_type='User'))
+        if not erosion:
+            return dict(ok=False, message='기기에 Erosion이 없어요. 가이드 3장대로 먼저 설치해 주세요.')
+        afc = await HouseArrestService.create(ld, erosion, documents_only=True)
+        try:
+            await afc.set_file_contents('Documents/' + name, data)
+        finally:
+            await afc.close()
+        where = 'iPad' if (ld.product_type or '').startswith('iPad') else 'iPhone'
+        return dict(ok=True, message=f'보냈어요. 기기의 파일 앱 → 나의 {where} → Erosion에 있어요.')
+    except Exception as e:
+        return dict(ok=False, message=f'보내지 못했어요 ({type(e).__name__}). 파일은 직접 옮겨 주세요.')
+    finally:
+        await ld.close()
+
+
+class H(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=SITE, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def reply(self, obj, code=200):
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def local(self):
+        """Only pages this program serves may use the device: another site open in the browser must not."""
+        host, origin = self.headers.get('Host', ''), self.headers.get('Origin')
+        return host.split(':')[0] in ('127.0.0.1', 'localhost') and (not origin or urlparse(origin).netloc == host)
+
+    def do_GET(self):
+        if urlparse(self.path).path == '/api/device':
+            return self.reply(asyncio.run(device())) if self.local() else self.reply({}, 403)
+        return super().do_GET()
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        data = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        if u.path == '/api/made':
+            self.send_response(204)
+            return self.end_headers()
+        if u.path == '/api/device/send' and self.local():
+            name = os.path.basename(parse_qs(u.query).get('name', ['astrae.tendies'])[0])
+            if not re.fullmatch('[A-Za-z0-9_. -]+[.]tendies', name):
+                return self.reply(dict(ok=False, message='파일 이름이 이상해요'), 400)
+            return self.reply(asyncio.run(send(name, data)))
+        self.reply({}, 404)
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store' if self.path.startswith('/api/') else 'no-cache')
+        super().end_headers()
+
+
+def main():
+    if not os.path.exists(os.path.join(SITE, 'index.html')):
+        sys.exit(f'site 폴더를 찾지 못했어요: {SITE}')
+    srv = ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('ASTRAE_PORT') or 0)), H)
+    url = f'http://127.0.0.1:{srv.server_address[1]}/'
+    print(f'Astrae Oratio 배경화면 구성\n\n  {url}\n\n브라우저에 열렸어요. 이 창을 닫으면 프로그램이 꺼져요.', flush=True)
+    if not os.environ.get('ASTRAE_NO_BROWSER'):
+        threading.Timer(0.5, webbrowser.open, [url]).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == '__main__':
+    main()

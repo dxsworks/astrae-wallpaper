@@ -403,3 +403,4 @@ window.astrae = {
   },
 };
 init();
+window.astrae = { build, target: () => target };      // for device.js (the desktop program)

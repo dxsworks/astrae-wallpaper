@@ -5,3 +5,7 @@ __pycache__/
 site/assets/
 .wrangler/
 .dev.vars
+
+# the packaged desktop program (desktop/build.py)
+desktop/build/
+desktop/dist/
