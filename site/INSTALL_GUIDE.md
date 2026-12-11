@@ -154,6 +154,8 @@ Nugget 순서는 직접 해 보지 못했어요.
 
 배경화면 지우기: 잠금화면을 길게 누른 뒤 지울 배경화면을 위로 쓸어 올려요.
 
+기울인 채로 두면 가운데 그림으로 돌아와요: 아이폰은 기울이는 움직임에 반응하고, 가만히 들고 있으면 그 자세를 새 기준으로 삼아요. iOS가 정하는 동작이라 파일로는 바꿀 수 없어요. 옆 그림은 기울이는 동안 보이는 그림이라고 생각해 주세요.
+
 그림과 로고의 권리는 Dynamis One과 NC에 있어요. 이 사이트는 비영리 팬 제작물이에요. 개인 배경화면으로만 쓰세요.
 
 출처: [Erosion](https://github.com/jailbreakdotparty/Erosion) · [Nugget](https://github.com/leminlimez/Nugget) · [Impactor](https://github.com/khcrysalis/Impactor)
