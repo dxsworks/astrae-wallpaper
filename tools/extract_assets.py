@@ -180,7 +180,7 @@ def characters(tool, gyro, only):
         print('character', label, flush=True)
     shutil.rmtree(cache, ignore_errors=True)
     # sweep: the site crossfades, so its switch is narrower than the local tool's band sweep (MT.SWEEP)
-    return chars, dict(fade_in=MT.FADE_IN, home_at=MT.HOME_AT, range=MT.RANGE, sweep=0.35, band=MT.BAND, ipad_s=E.IPAD_S, ipad_products=list(E.IPAD_PRODUCTS),
+    return chars, dict(fade_in=MT.FADE_IN, home_at=MT.HOME_AT, range=MT.RANGE, sweep=0.6, band=MT.BAND, ipad_s=E.IPAD_S, ipad_products=list(E.IPAD_PRODUCTS),
                        phone=[B.W, B.H, B.PX], wp_dir=B.WP_DIR, ref_uuid=B.REF_UUID, contents=B.CONTENTS)
 
 
