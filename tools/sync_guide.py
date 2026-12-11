@@ -70,6 +70,14 @@ def main():
     if left: sys.exit('local-only text left in the guide, adapt it in tools/sync_guide.py:\n' + '\n'.join(f'  [{w}] {l}' for w, l in left))
     h = rd('guide.html')
     if 'href="tool.html"' not in h: sys.exit('guide.html no longer links tool.html: check the header link')
+    # guide.html?doc=android shows the site's own Android guide (ANDROID_GUIDE.md, written here, not synced)
+    doc = [("fetch('INSTALL_GUIDE.md?t=' + Date.now())", "fetch(DOC + '?t=' + Date.now())"),
+           ("'가이드 파일(INSTALL_GUIDE.md)을 불러오지 못했어요.'", "'가이드 파일(' + DOC + ')을 불러오지 못했어요.'"),
+           ("const figure = (alt, src) =>", "const DOC = new URLSearchParams(location.search).get('doc') === 'android' ? 'ANDROID_GUIDE.md' : 'INSTALL_GUIDE.md';"
+            "     // ?doc=android: the Android guide (written here, not synced)\nconst figure = (alt, src) =>")]
+    for old, new in doc:
+        if old not in h: sys.exit(f'guide.html changed, the Android guide switch no longer fits: {old}')
+        h = h.replace(old, new)
     wr('INSTALL_GUIDE.md', g); wr('guide.html', h.replace('href="tool.html"', 'href="./"'))
     src, dst = os.path.join(a.tool, 'guide'), os.path.join(SITE, 'guide'); os.makedirs(dst, exist_ok=True)
     pics = [n for n in sorted(os.listdir(src)) if n not in SKIP] if os.path.isdir(src) else []

@@ -55,6 +55,7 @@
 // tables, numbered / bulleted lists (with indented sub-bullets, code and pictures), fenced code, bold, `code`,
 // links, pictures on their own line (![caption](guide/x.png); a missing file is left out; name@2x.png shows at half size),
 // "> " note boxes, and <details><summary>…</summary> … </details> lines for folded sections.
+const DOC = new URLSearchParams(location.search).get('doc') === 'android' ? 'ANDROID_GUIDE.md' : 'INSTALL_GUIDE.md';     // ?doc=android: the Android guide (written here, not synced)
 const figure = (alt, src) => `<figure><img src="${src}" alt="${esc(alt)}" loading="lazy" onload="if (/@2x\./.test(this.src)) this.style.width = this.naturalWidth / 2 + 'px'" onerror="this.closest('figure').remove()">` +
   (alt ? `<figcaption>${inline(alt)}</figcaption>` : '') + '</figure>';
 const IMG = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
@@ -120,13 +121,13 @@ function render(md) {
   }
   flush(); return out.join('\n');
 }
-fetch('INSTALL_GUIDE.md?t=' + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); }).then(md => {
+fetch(DOC + '?t=' + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); }).then(md => {
   const doc = document.getElementById('doc'); doc.innerHTML = render(md);
   document.title = doc.querySelector('h1').textContent;
   document.getElementById('toc').innerHTML = [...doc.querySelectorAll('h2')].map(h =>
     `<a href="#${h.id}">${h.textContent.replace(/^\d+\.\s*/, '').split(' — ')[0].replace(/\s*\(.*\)$/, '')}</a>`).join('');
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-}).catch(() => { document.getElementById('err').textContent = '가이드 파일(INSTALL_GUIDE.md)을 불러오지 못했어요.'; });
+}).catch(() => { document.getElementById('err').textContent = '가이드 파일(' + DOC + ')을 불러오지 못했어요.'; });
 </script>
 </body>
 </html>

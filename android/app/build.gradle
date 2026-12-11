@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'dev.astrae.livewallpaper'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'dev.astrae.livewallpaper'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+
+    // No pictures in the APK: the app loads a composition file made by the site (MainActivity). The local tool's own
+    // build (wallpaper folder, android/build_apk.py) puts one in as assets/<target>/ instead; the same code reads both.
+
+    // The published APK is signed with one fixed key, so a newer APK installs over the old one. The key stays outside
+    // the repository: ASTRAE_STORE_FILE / ASTRAE_KEY_ALIAS / ASTRAE_STORE_PASSWORD / ASTRAE_KEY_PASSWORD in the Gradle
+    // user home's gradle.properties (DEVELOP.md "Android 앱").
+    signingConfigs {
+        if (project.hasProperty('ASTRAE_STORE_FILE')) {
+            release {
+                storeFile file(ASTRAE_STORE_FILE)
+                keyAlias ASTRAE_KEY_ALIAS
+                storePassword ASTRAE_STORE_PASSWORD
+                keyPassword ASTRAE_KEY_PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (project.hasProperty('ASTRAE_STORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,146 @@
+package dev.astrae.livewallpaper;
+
+import android.app.Activity;
+import android.app.WallpaperManager;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * The app's one screen: load a composition file (.zip from the site: manifest.json + PNGs) and set the live wallpaper.
+ * Opening a .zip with this app (file manager, browser downloads) loads it too.
+ */
+public class MainActivity extends Activity {
+    static final int PICK = 1;
+    static final long MAX_BYTES = 200L << 20;     // a composition is at most a few tens of MB; refuse anything far bigger
+    TextView state;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        float dp = getResources().getDisplayMetrics().density;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(Math.round(24 * dp), Math.round(48 * dp), Math.round(24 * dp), Math.round(24 * dp));
+        root.setBackgroundColor(Color.rgb(15, 19, 32));
+
+        TextView title = text(getString(R.string.app_name), 24);
+        state = text("", 16);
+        state.setPadding(0, Math.round(16 * dp), 0, Math.round(24 * dp));
+        Button pick = new Button(this);
+        pick.setText("구성 파일 불러오기");
+        pick.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+            startActivityForResult(i, PICK);
+        });
+        Button set = new Button(this);
+        set.setText("배경화면으로 지정");
+        set.setOnClickListener(v -> setWallpaper());
+        TextView help = text("사이트에서 Android를 고르고 배경화면 파일 만들기를 누르면 구성 파일(.zip)이 받아져요. "
+                + "그 파일을 불러온 뒤 배경화면으로 지정하고, 홈 화면 및 잠금 화면을 고르세요. "
+                + "구성을 바꿀 때는 새 파일을 다시 불러오기만 하면 돼요.", 14);
+        help.setAlpha(0.7f);
+        help.setPadding(0, Math.round(24 * dp), 0, 0);
+        for (android.view.View v : new android.view.View[]{title, state, pick, set, help}) root.addView(v);
+        setContentView(root);
+
+        Uri u = getIntent().getData();
+        if (Intent.ACTION_VIEW.equals(getIntent().getAction()) && u != null) load(u);
+        else showState(null);
+    }
+
+    TextView text(String s, int sp) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        return t;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == PICK && res == RESULT_OK && data != null && data.getData() != null) load(data.getData());
+    }
+
+    void showState(String err) {
+        if (err != null) { state.setText(err); return; }
+        try {
+            JSONObject m = LensWallpaper.manifest(this);
+            int n = m.getJSONObject("normal").getJSONArray("frames").length();
+            state.setText("불러온 구성: " + ("ipad".equals(m.optString("target")) ? "아이패드(가로)" : "아이폰(세로)") + " · 잠금화면 그림 " + n + "장"
+                    + (m.optJSONObject("home") != null ? " · 홈 화면 그림" : ""));
+        } catch (Exception e) {
+            state.setText("아직 불러온 구성이 없어요.");
+        }
+    }
+
+    /** Unpack the zip into a fresh folder, check it, then swap it in for the current composition. */
+    void load(Uri uri) {
+        state.setText("불러오는 중...");
+        new Thread(() -> {
+            String err = null;
+            File tmp = new File(getFilesDir(), "incoming"), dir = LensWallpaper.dir(this);
+            try {
+                wipe(tmp);
+                tmp.mkdirs();
+                long total = 0;
+                byte[] buf = new byte[1 << 16];
+                try (InputStream in = getContentResolver().openInputStream(uri); ZipInputStream z = new ZipInputStream(in)) {
+                    for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                        String name = e.getName();
+                        if (e.isDirectory() || !name.matches("[\\w.-]+")) continue;      // flat files only, no paths
+                        try (OutputStream out = new FileOutputStream(new File(tmp, name))) {
+                            for (int r; (r = z.read(buf)) > 0; ) {
+                                if ((total += r) > MAX_BYTES) throw new IllegalStateException("파일이 너무 커요");
+                                out.write(buf, 0, r);
+                            }
+                        }
+                    }
+                }
+                JSONObject m = LensWallpaper.readJson(new File(tmp, "manifest.json"));
+                if (m.getJSONObject("normal").getJSONArray("frames").length() == 0) throw new IllegalStateException("잠금화면 그림이 없어요");
+                wipe(dir);
+                if (!tmp.renameTo(dir)) throw new IllegalStateException("저장하지 못했어요");   // the wallpaper reloads when it is next shown
+            } catch (Exception e) {
+                err = "불러오지 못했어요: 사이트에서 Android로 만든 구성 파일(.zip)인지 확인해 주세요. (" + e.getMessage() + ")";
+                wipe(tmp);
+            }
+            String fe = err;
+            runOnUiThread(() -> showState(fe));
+        }).start();
+    }
+
+    static void wipe(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) wipe(k);
+        f.delete();
+    }
+
+    void setWallpaper() {
+        try {
+            startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(this, LensWallpaper.class)));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));
+        }
+    }
+}
