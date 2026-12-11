@@ -149,9 +149,9 @@ export function ramp(u0, u1) { const a = 1 / (u1 - u0); return [-a * u0, a * (1 
 
 // Tilt values (-1 left .. +1 right) where the lock screen switches from one filled position to the next, and the tilt
 // span of one switch. Each position owns an equal stretch around its own place, so the centre (0) is what you see at
-// rest, and the outermost one is reached at about cfg.range.
+// rest, and the outermost one is reached at about cfg.lens_range (pictures come sooner than a character's cut-in at cfg.range).
 export function bounds(pos, cfg) {
-  const wd = 2 * cfg.range / (2 * Math.max(...pos.map(Math.abs), 1) + 1);
+  const wd = 2 * (cfg.lens_range || cfg.range) / (2 * Math.max(...pos.map(Math.abs), 1) + 1);
   return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), cfg.sweep * wd];
 }
 
