@@ -45,17 +45,36 @@
   details > :not(summary) { margin-left: 16px; margin-right: 16px; }
   details > :last-child { margin-bottom: 16px; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  #ways { max-width: 800px; margin: 24px auto 0; padding: 0 24px; display: flex; gap: 8px; }
+  #ways a { flex: 1; min-width: 0; text-align: center; padding: 8px 6px; border-radius: var(--r); background: var(--card); border: 1px solid var(--muted); color: var(--fg-2); text-decoration: none; font-size: 15px; line-height: 1.4; word-break: keep-all; }
+  #ways b { display: block; font-weight: 600; } #ways small { display: block; font-size: 12px; }
+  #ways a:hover { color: var(--fg); } #ways a[aria-current] { background: var(--muted); border-color: var(--accent); color: var(--fg); }
+  #ways + main { padding-top: 16px; }
 </style>
 </head>
 <body>
 <header><strong>배경화면 적용 가이드</strong><nav id="toc" aria-label="목차"></nav><a class="btn" href="./">구성 툴</a></header>
+<nav id="ways" aria-label="넣는 방법"></nav>
 <main id="doc"><p id="err">가이드를 불러오는 중이에요.</p></main>
 <script>
 // The guide's text lives in INSTALL_GUIDE.md (one source). This page only draws it: headings, paragraphs,
 // tables, numbered / bulleted lists (with indented sub-bullets, code and pictures), fenced code, bold, `code`,
 // links, pictures on their own line (![caption](guide/x.png); a missing file is left out; name@2x.png shows at half size),
 // "> " note boxes, and <details><summary>…</summary> … </details> lines for folded sections.
-const DOC = new URLSearchParams(location.search).get('doc') === 'android' ? 'ANDROID_GUIDE.md' : 'INSTALL_GUIDE.md';     // ?doc=android: the Android guide (written here, not synced)
+// ?doc=erosion | nugget | android: one way of putting the wallpaper on, picked with the buttons under the header
+// (tools/sync_guide.py). erosion and nugget are INSTALL_GUIDE.md without the other's section; android is ANDROID_GUIDE.md.
+const WAYS = { erosion: ['Erosion', 'iOS 27', 'iOS 26'], nugget: ['Nugget', 'iOS 26 이하', 'iOS 27'], android: ['Android 앱', 'Android 8 이상'] };   // name, for whom, the other way's section
+const WAY = WAYS[new URLSearchParams(location.search).get('doc')] ? new URLSearchParams(location.search).get('doc') : 'erosion';
+const DOC = WAY === 'android' ? 'ANDROID_GUIDE.md' : 'INSTALL_GUIDE.md';
+function only(md) {               // drop the other iOS way, number the sections again, leave out the "→ n장" the buttons replace
+  const drop = WAYS[WAY][2];
+  if (!drop) return md;
+  let n = 0;
+  return md.replace(/\r/g, '').split(/(?=^## )/m).filter(s => !/^## \d+\. /.test(s) || !s.replace(/^## \d+\. /, '').startsWith(drop))
+    .join('').replace(/^## \d+\. /gm, () => `## ${++n}. `).replace(/ → \d장/g, '');
+}
+document.getElementById('ways').innerHTML = Object.entries(WAYS).map(([k, [t, who]]) =>
+  `<a href="?doc=${k}"${k === WAY ? ' aria-current="page"' : ''}><b>${t}</b><small>${who}</small></a>`).join('');
 const figure = (alt, src) => `<figure><img src="${src}" alt="${esc(alt)}" loading="lazy" onload="if (/@2x\./.test(this.src)) this.style.width = this.naturalWidth / 2 + 'px'" onerror="this.closest('figure').remove()">` +
   (alt ? `<figcaption>${inline(alt)}</figcaption>` : '') + '</figure>';
 const IMG = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
@@ -122,7 +141,7 @@ function render(md) {
   flush(); return out.join('\n');
 }
 fetch(DOC + '?t=' + Date.now()).then(r => { if (!r.ok) throw 0; return r.text(); }).then(md => {
-  const doc = document.getElementById('doc'); doc.innerHTML = render(md);
+  const doc = document.getElementById('doc'); doc.innerHTML = render(only(md));
   document.title = doc.querySelector('h1').textContent;
   document.getElementById('toc').innerHTML = [...doc.querySelectorAll('h2')].map(h =>
     `<a href="#${h.id}">${h.textContent.replace(/^\d+\.\s*/, '').split(' — ')[0].replace(/\s*\(.*\)$/, '')}</a>`).join('');

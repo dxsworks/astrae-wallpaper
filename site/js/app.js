@@ -7,6 +7,9 @@ import * as mine from './mine.js';
 const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드' };
 const CH_OPEN = 0.3;       // character as a still picture: eyes open, cut-in bands not in yet
 const KEY = 'astrae-wallpaper:v1';
+// the chip on the picture saying it can be moved, until it first is (then never again in this browser)
+const HINT = 'astrae-wallpaper:moved';
+let moved = (() => { try { return !!localStorage.getItem(HINT); } catch (e) { return false; } })();
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const CLOSE = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></i>';
 let cfg, tpl, target = 'iphone', art, ch = null, grid = false, playing = false, aodView = false, chrome = true, busy = false;
@@ -176,12 +179,13 @@ function marks() {
   if (!HAS_AOD()) aodView = false;
   $('swipeBox').hidden = !(playing ? (unlock[target] && !AND() || home[target]) && !aodView : ch);
   $('swipeLabel').textContent = playing ? (AND() ? '잠금 해제' : '밀어 올리기') : '컷인 진행';
-  $('guide').href = AND() ? 'guide.html?doc=android' : 'guide.html';
+  $('guide').href = 'guide.html?doc=' + { ios27: 'erosion', ios26: 'nugget', android: 'android' }[$('ios').value];
   $('tendies').title = AND() ? '잠금화면·홈 화면 구성을 Android 앱이 읽는 구성 파일(.zip)로 받아요' : '잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요';
   $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
   $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
   $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
   cv.classList.toggle('fixed', !edit);
+  $('hint').hidden = !edit || moved;
   $('tendies').disabled = busy; $('tendies').textContent = busy ? '만드는 중...' : '배경화면 파일 만들기';
   $('what').textContent = playing ? (aodView ? '미리보기 · 꺼진 화면' : '미리보기 · 잠금화면') : '';
 }
@@ -370,21 +374,35 @@ function device(V, S) {
   ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (phone ? 55 : old ? 0 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
 }
 
-// ---- moving the picture (only while a picture is on screen)
-let drag = null;
+// ---- moving the picture (only while a picture is on screen): drag, wheel, two fingers, arrow keys
+let drag = null, pinch = null;
 const editing = () => !ch && !playing;
-cv.onpointerdown = e => { if (!editing()) return; drag = { x: e.clientX, y: e.clientY, r: R() }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); };
+$('hint').textContent = matchMedia('(pointer: coarse)').matches ? '끌어서 옮기기 · 두 손가락으로 확대' : '끌어서 옮기기 · 휠로 확대';
+function used() { if (moved) return; moved = true; $('hint').hidden = true; try { localStorage.setItem(HINT, '1'); } catch (e) {} }
+const touches = new Map();
+const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+cv.onpointerdown = e => {
+  if (!editing()) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+  if (touches.size === 2) { drag = null; pinch = spread(); }
+  else if (touches.size === 1) { drag = { x: e.clientX, y: e.clientY, r: R() }; cv.classList.add('drag'); }
+};
 cv.onpointermove = e => {
   if (playing && !aodView) { const b = cv.getBoundingClientRect(); $('tilt').value = (e.clientX - b.left) / b.width * 2 - 1; return draw(); }
-  if (!drag) return; const s = drag.r[2] / cv.getBoundingClientRect().width; setR([drag.r[0] - (e.clientX - drag.x) * s, drag.r[1] - (e.clientY - drag.y) * s, drag.r[2], drag.r[3]]);
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size === 2) {              // zoom by how far the fingers spread, about the point between them
+    const p = spread(), b = cv.getBoundingClientRect();
+    zoomAt(hMax() / R()[3] * p.d / pinch.d, (p.x - b.left) / b.width, (p.y - b.top) / b.height); pinch = p; return used();
+  }
+  if (!drag) return; const s = drag.r[2] / cv.getBoundingClientRect().width; setR([drag.r[0] - (e.clientX - drag.x) * s, drag.r[1] - (e.clientY - drag.y) * s, drag.r[2], drag.r[3]]); used();
 };
-cv.onpointerup = cv.onpointercancel = () => { drag = null; cv.classList.remove('drag'); };
+cv.onpointerup = cv.onpointercancel = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; cv.classList.remove('drag'); };
 function zoomAt(z, fx = 0.5, fy = 0.5) {   // keep the point at (fx, fy) of the canvas where it is
   const r = R(), [W, H] = size(), h = hMax() / Math.min(Math.max(z, 1), 3), w = h * W / H;
   setR([r[0] + (r[2] - w) * fx, r[1] + (r[3] - h) * fy, w, h]);
 }
-cv.onwheel = e => { e.preventDefault(); if (!editing()) return; const b = cv.getBoundingClientRect(); zoomAt(hMax() / R()[3] * Math.exp(-e.deltaY * 0.0015), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); };
-$('zoom').oninput = e => zoomAt(+e.target.value);
+cv.onwheel = e => { e.preventDefault(); if (!editing()) return; const b = cv.getBoundingClientRect(); zoomAt(hMax() / R()[3] * Math.exp(-e.deltaY * 0.0015), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); used(); };
+$('zoom').oninput = e => { zoomAt(+e.target.value); used(); };
 $('swipe').oninput = $('tilt').oninput = draw;
 $('reset').onclick = () => { delete rects[target][art]; save(); marks(); draw(); };
 $('grid').onclick = () => { grid = !grid; marks(); draw(); };
@@ -393,7 +411,7 @@ $('model').onchange = e => { model[target] = e.target.value; changed(); };
 addEventListener('keydown', e => {
   const s = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
   if (!d || !editing() || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-  e.preventDefault(); const r = R(); setR([r[0] + d[0], r[1] + d[1], r[2], r[3]]);
+  e.preventDefault(); const r = R(); setR([r[0] + d[0], r[1] + d[1], r[2], r[3]]); used();
 });
 
 // ---- composition preview
@@ -467,8 +485,9 @@ $('tendies').onclick = () => working(async () => {
   if (AND()) {
     const out = await android();
     download(out.blob, `astrae_${target}_android.zip`);
+    document.dispatchEvent(new Event('astrae:made'));                // device.js: how to load it in the app
     count('android', { lock: out.F.map(f => f.k), home: [out.home].filter(Boolean) });
-    return `구성 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB · Astrae Wallpaper 앱에서 불러오세요`;
+    return `구성 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
   }
   const out = await build();
   download(out.blob, `astrae_${target}_${$('ios').value}.tendies`);

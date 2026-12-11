@@ -75,6 +75,7 @@
   #what { color: var(--fg-2); font-size: 13px; } #what:empty { display: none; }
   canvas { max-width: min(100%, calc(100vw - 370px)); max-height: calc(100vh - 130px - var(--top, 120px) - var(--foot, 36px)); border-radius: 4px; box-shadow: 0 0 0 1px var(--muted), 0 12px 40px #0009; cursor: grab; background: #000; touch-action: none; }
   canvas.drag { cursor: grabbing; } canvas.fixed { cursor: default; }
+  #hint { margin-top: -62px; position: relative; pointer-events: none; padding: 6px 12px; border-radius: 999px; background: #000b; color: #fff; font-size: 12px; white-space: nowrap; }  /* sits on the bottom of the picture */
   canvas.device { background: transparent; box-shadow: none; border-radius: 0; filter: drop-shadow(0 12px 30px #000a); }
   #bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; min-height: 36px; }
   #bar label { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: 13px; background: var(--card); padding: 0 12px; height: 36px; border-radius: var(--r); }
@@ -120,8 +121,9 @@
 <main>
   <div id="what"></div>
   <canvas id="cv"></canvas>
+  <div id="hint" hidden></div>
   <div id="bar">
-    <label id="zoomBox" title="드래그: 이동 · 휠: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
+    <label id="zoomBox" title="드래그: 이동 · 휠이나 두 손가락: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
     <button id="reset">처음 위치</button>
     <button id="grid">격자</button>
     <label id="tiltBox" title="그림 위에서 마우스를 좌우로 움직여도 돼요">기울이기 <input type="range" id="tilt" min="-1" max="1" step="0.005" value="0"></label>

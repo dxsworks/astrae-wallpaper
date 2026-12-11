@@ -57,7 +57,7 @@ function steps() {
   const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS';
   let h = step(true, `${esc(d.name || d.type)} · ${kind} ${esc(d.version)}`);
   if (d.file === null) return h + step(false, '움직이는 배경화면을 넣을 수 없어요', '<p>27.3 이상은 방법이 없어요.</p>');
-  if (d.file === 'ios26') return h + step(false, 'Nugget으로 넣어요', '<p>iOS 26 이하용 파일로 만들었는지 확인하고, 적용 가이드 4장을 따라 하세요.</p>');
+  if (d.file === 'ios26') return h + step(false, 'Nugget으로 넣어요', '<p>iOS 26 이하용 파일로 만들었는지 확인하고, 적용 가이드의 Nugget 순서를 따라 하세요.</p>');
   h += step(!!d.erosion, 'Erosion 설치', getting());
   h += step(d.devmode, '개발자 모드 켜기',
     `<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 스위치는 보이게 해 뒀어요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>`);
@@ -95,6 +95,7 @@ const CSS = `
   .dv-web h4 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; } .dv-web ol { gap: 6px; padding-left: 20px; } .dv-web ol b { color: var(--fg); font-weight: 600; }
   .dv-web li .dv-a { height: 24px; margin-left: 6px; vertical-align: middle; } .dv-web small { display: block; margin-top: 2px; font-size: 11px; }
   .dv-web code { font: 11px ui-monospace, Consolas, monospace; } .dv-web .dv-more { margin-top: 10px; } .dv-web .dv-more .dv-a { margin-left: 6px; }
+  .dv-web .dv-tip { margin-top: 12px; padding: 10px 12px; background: var(--muted); border-radius: var(--r); } .dv-web .dv-tip b { color: var(--fg); font-weight: 600; }
   .dv-btns { display: flex; gap: 8px; } #dev li .dv-btns { margin-top: 6px; }
   .dv-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dv-val span { color: var(--fg-2); flex: none; width: 76px; }
   .dv-val code { flex: 1; min-width: 0; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
@@ -106,13 +107,15 @@ function mount(made) {
   document.addEventListener('astrae:made', () => { made(); if (!$('dvDlg').open) $('dvDlg').showModal(); });
 }
 
-// the public site: the same steps for the iOS version the file was made for, with links instead of checks
+// the public site: the steps for the kind of file just made (Erosion, Nugget or the Android app), with links instead of checks
 const link = (href, t) => `<a class="dv-a" href="${href}" target="_blank" rel="noopener">${t}</a>`;
-function web() {
-  const ios27 = $('ios').value === 'ios27';
-  const body = !ios27
-    ? `<p>iOS 26 이하는 Nugget으로 넣어요. ${link('guide.html#s4', '가이드 4장 보기')}</p>`
-    : `<h4>처음 한 번</h4><ol>
+const guide = (way, t = '자세한 가이드 보기') => `<p class="dv-more">막히면 ${link('guide.html?doc=' + way, t)}</p>`;
+// on an iPhone or iPad (iPadOS says Macintosh, but has a touch screen) / an Android phone the file is already where it is used
+const onIos = () => /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const onAndroid = () => /Android/.test(navigator.userAgent);
+const tip = (title, body) => `<p class="dv-tip"><b>${title}</b> ${body}</p>`;
+const WAYS = {
+  ios27: ['Erosion으로 넣기', () => { const here = onIos(); return `<h4>처음 한 번</h4><ol>
         <li>컴퓨터에 두 파일 받기 ${link('https://github.com/khcrysalis/Impactor/releases/latest', 'Impactor 받기')}${link(EROSION, 'Erosion 받기')}
           <small>Impactor는 <code>windows-x86_64-portable.exe</code>, Erosion은 최신 <code>.ipa</code></small></li>
         <li>기기를 USB로 컴퓨터에 연결 → 기기에서 <b>이 컴퓨터 신뢰</b></li>
@@ -122,13 +125,38 @@ function web() {
         <li>기기를 연결한 채 PowerShell에서 아래 한 줄 실행 → 나온 값을 Erosion → 톱니바퀴 → <b>PosterBoard</b> 칸에 넣기
           <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div></li></ol>
       <h4>배경화면 넣기</h4><ol>
-        <li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
+        <li>${here ? '방금 받은 파일은 <b>파일 앱 → 다운로드</b>에 있어요' : '방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)'}</li>
         <li>Erosion → Tweaks → Custom Wallpapers → <b>Import .tendies</b></li>
         <li>생긴 카드 눌러 선택 → <b>Apply</b> → <b>Continue</b></li>
         <li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
         <li>잠금화면 길게 누르기 → <b>+</b> → 기기 이름 줄(예: iPad Air)에서 고르기</li></ol>
-      <p class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</p>`;
-  $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><div class="dv-web">${body}</div>`;
+      ${here ? '' : tip('다음부터는 휴대폰에서 바로 만들어도 돼요.', `기기의 Safari에서 이 사이트(<code>${esc(location.host)}</code>)를 열고 만들면
+        파일이 파일 앱에 저장돼서, 옮기지 않고 Erosion에서 바로 불러올 수 있어요. 처음 한 번 과정만 컴퓨터가 필요해요.`)}
+      ${guide('erosion')}`; }],
+  ios26: ['Nugget으로 넣기', () => `<p>Nugget은 <b>컴퓨터 프로그램</b>이에요. 기기에는 아무것도 설치하지 않아요. iOS 27에서는 쓰지 마세요.</p>
+      <h4>처음 한 번</h4><ol>
+        <li>윈도우에 iTunes나 Apple Devices 앱 설치</li>
+        <li>컴퓨터에 Nugget 받기 ${link('https://github.com/leminlimez/Nugget/releases', 'Nugget 받기')}</li></ol>
+      <h4>배경화면 넣기</h4><ol>
+        <li>${onIos() || onAndroid() ? '이 파일을 컴퓨터로 옮기기 (Nugget은 컴퓨터에서 열어요)' : '방금 저장한 파일은 컴퓨터의 다운로드 폴더에 있어요'}</li>
+        <li>기기를 USB로 연결 → 기기에서 <b>이 컴퓨터를 신뢰</b></li>
+        <li>Nugget → <b>PosterBoard</b>에 파일 추가 → 적용. <b>나의 찾기</b>를 끄라고 나오면 끄고, 끝나면 다시 켜기</li>
+        <li>기기가 다시 켜지면 잠금화면 길게 누르기 → 새 배경화면 고르기</li></ol>
+      ${guide('nugget')}`],
+  android: ['Android 앱으로 넣기', () => { const here = onAndroid(); return `<h4>처음 한 번</h4><ol>
+        <li>폰에서 앱 받아 설치하기 ${link('android/astrae-wallpaper.apk', 'APK 받기')}
+          <small>출처를 알 수 없는 앱 설치를 허용하라고 나오면 허용해요. Play 프로텍트가 막으면 세부정보 → 그래도 설치</small></li></ol>
+      <h4>배경화면 넣기</h4><ol>
+        <li>${here ? '방금 받은 zip은 <b>다운로드</b> 폴더에 있어요' : '방금 저장한 zip을 폰으로 옮기기 (메신저, 클라우드 등)'}</li>
+        <li>Astrae Wallpaper 앱 → <b>구성 파일 불러오기</b> → zip 고르기</li>
+        <li><b>배경화면으로 지정</b> → <b>홈 화면 및 잠금 화면</b></li></ol>
+      <p>구성을 바꿀 때는 새 zip을 앱에서 다시 불러오기만 하면 돼요.</p>
+      ${here ? '' : tip('다음부터는 폰에서 바로 만들어도 돼요.', `폰 브라우저에서 이 사이트(<code>${esc(location.host)}</code>)를 열고 만들면 zip이 폰에 바로 받아져요.`)}
+      ${guide('android')}`; }],
+};
+function web() {
+  const [title, body] = WAYS[$('ios').value] || WAYS.ios27;
+  $('dev').innerHTML = `<h3><span>${title}</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><div class="dv-web">${body()}</div>`;
   $('dvClose').onclick = () => $('dvDlg').close();
   $('dev').querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; });
 }
@@ -143,6 +171,7 @@ async function check() {
     mount(check);
     if (d.state === 'ok' && d.file) $('ios').value = d.file;                              // pick the file this device needs
   }
+  if ($('ios').value === 'android') return web();          // the Android app: nothing to check over USB, the public steps
   const need = d.state === 'ok' && d.file === 'ios27' && !d.erosion;      // Erosion is not on the device yet
   if (need) tools = await ask('api/tools') || tools;
   const busy = need && tools && [tools.impactor, tools.erosion].some(x => x.state === 'loading');
