@@ -107,7 +107,7 @@ function marks() {
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 2) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 2)).join('') +
     `</div></div>` +
     `<div><div class="rl">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>` +
-    `<div><div class="rl">홈 화면</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : unlock[target] ? '밀어 올릴 때와 같게' : '잠금화면과 같게'}">${tile(home[target], 'data-role="home"')}</div></div>` +
+    `<div><div class="rl">홈 화면${home[target] ? '' : `<span>${unlock[target] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[target], 'data-role="home"')}</div></div>` +
     (HAS_AOD() ? `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}">${tile(aod[target], 'data-role="aod"')}</div></div>` : '');
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
