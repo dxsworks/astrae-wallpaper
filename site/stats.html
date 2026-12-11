@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>제작 통계 · Astrae Oratio 배경화면 구성</title>
+<style>
+  :root {
+    --bg: #0B1120; --panel: #0F172A; --card: #1B2336; --muted: #272F42; --border: #334155; --fg: #F8FAFC; --fg-2: #94A3B8; --r: 8px;
+    --grid: #1E293B; --axis: #334155;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;      /* file iOS 27 · file iOS 26 · PNG (validated on --panel) */
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 Inter, system-ui, "Malgun Gothic", sans-serif; }
+  header { display: flex; gap: 12px; align-items: center; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--muted); }
+  header strong { font-size: 16px; margin-right: auto; }
+  header a { font-size: 14px; color: var(--fg); text-decoration: none; padding: 0 12px; height: 36px; line-height: 36px; border-radius: var(--r); background: var(--muted); }
+  :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 24px 64px; display: grid; gap: 16px; }
+  .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; color: var(--fg-2); }
+  .seg { display: flex; padding: 3px; background: var(--panel); border: 1px solid var(--muted); border-radius: var(--r); }
+  .seg button { font: inherit; color: var(--fg-2); background: none; border: 0; height: 30px; padding: 0 12px; border-radius: 6px; cursor: pointer; }
+  .seg button:hover { color: var(--fg); } .seg button.on { background: var(--muted); color: var(--fg); }
+  .card { background: var(--panel); border: 1px solid var(--muted); border-radius: 12px; padding: 16px 20px; min-width: 0; }
+  .card h2 { margin: 0; font-size: 14px; font-weight: 600; } .card .sub { color: var(--fg-2); font-size: 13px; margin: 2px 0 12px; }
+  .kpis { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 16px; }
+  .kpi .lb { color: var(--fg-2); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .kpi .v { font-size: 26px; font-weight: 600; line-height: 1.25; margin-top: 4px; } .kpi.hero .v { font-size: 48px; }
+  .kpi .x { color: var(--fg-2); font-size: 13px; }
+  .key { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--fg-2); font-size: 13px; margin-bottom: 8px; } .legend span { display: flex; gap: 6px; align-items: center; }
+  #daily { position: relative; } #daily svg { display: block; width: 100%; }
+  #daily text { fill: var(--fg-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  #tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; font-size: 13px; min-width: 150px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  #tip .d { color: var(--fg-2); margin-bottom: 4px; } #tip .r { display: flex; gap: 8px; align-items: center; } #tip .r b { margin-left: auto; padding-left: 12px; font-weight: 600; }
+  #tip .ln { width: 12px; height: 2px; border-radius: 1px; flex: none; } #tip .t { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+  .two { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th { color: var(--fg-2); font-weight: 500; } th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+  td.z { color: #475569; }
+  .who { display: flex; gap: 10px; align-items: center; white-space: nowrap; } .who img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; flex: none; background: var(--card); }
+  .bar { min-width: 110px; } .bar i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
+  tr:hover td { background: rgba(255,255,255,.03); }
+  .wrap { overflow-x: auto; }
+  details { margin-top: 10px; color: var(--fg-2); font-size: 13px; } summary { cursor: pointer; width: max-content; }
+  .note { color: var(--fg-2); font-size: 13px; } .empty { color: var(--fg-2); padding: 24px 0; text-align: center; }
+  .stale { opacity: .5; transition: opacity .15s; }
+  @media (max-width: 860px) { .kpis { grid-template-columns: 1fr 1fr; } .kpi.hero { grid-column: 1 / -1; } .two { grid-template-columns: 1fr; } main { padding: 16px 14px 48px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><strong>제작 통계</strong><a href="./">구성 툴</a></header>
+<main>
+  <div class="filters"><span>기간</span>
+    <div class="seg" id="range" role="group" aria-label="기간">
+      <button data-d="7">7일</button><button data-d="30" class="on">30일</button><button data-d="90">90일</button><button data-d="0">전체</button>
+    </div><span id="span"></span></div>
+  <div id="body">
+    <p class="empty" id="msg">불러오는 중이에요.</p>
+  </div>
+  <p class="note">방문자가 PNG나 배경화면 파일을 내려받을 때마다 고른 그림과 기종만 횟수로 셉니다. 누가 만들었는지는 기록하지 않습니다. 날짜는 한국 시간 기준입니다.</p>
+</main>
+<script>
+// Dashboard of the counters kept by functions/api/made.js. Names and thumbnails come from assets/config.json;
+// an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
+const $ = id => document.getElementById(id);
+const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['png', 'PNG 그림', '--s3']];
+const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['aod', '꺼진 화면'], ['png', 'PNG']];
+const num = n => n.toLocaleString('ko-KR');
+const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const svg = (tag, attrs = {}, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
+let cfg, data, days = 30;
+
+function calendar(from, to) {                 // every date from..to, so a day nobody made anything still has a slot
+  const out = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out;
+}
+
+function daily(box, rows) {                    // stacked columns: one per day, a segment per kind
+  box.textContent = '';
+  const W = Math.max(box.clientWidth, 280), H = 230, L = 34, R = 6, T = 8, B = 24, n = rows.length;
+  const top = Math.max(1, ...rows.map(r => r.sum)), step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(s => top / s <= 5) || Math.ceil(top / 5);
+  const max = Math.ceil(top / step) * step, y = v => T + (H - T - B) * (1 - v / max), slot = (W - L - R) / n, bw = Math.max(2, Math.min(24, slot - 2));
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': '날짜별 만든 횟수. 아래 표로 보기에 같은 숫자가 있습니다.' });
+  for (let v = 0; v <= max; v += step) {
+    s.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v ? 'var(--grid)' : 'var(--axis)' }), svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, num(v)));
+  }
+  const every = Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 64)));
+  const band = svg('rect', { y: T, height: H - T - B, width: slot, fill: 'rgba(255,255,255,.05)', visibility: 'hidden' }); s.append(band);
+  rows.forEach((r, i) => {
+    const x = L + slot * i + (slot - bw) / 2; let base = 0;
+    const live = KINDS.filter(k => r[k[0]]);
+    live.forEach((k, j) => {
+      const y0 = y(base), y1 = y(base += r[k[0]]), gap = j ? 2 : 0, h = Math.max(1, y0 - y1 - gap), last = j === live.length - 1, c = last ? Math.min(4, h, bw / 2) : 0;
+      const yt = y0 - gap - h;                 // 2px surface gap between segments; only the top end of the column is rounded
+      s.append(svg('path', { fill: `var(${k[2]})`, d: `M${x},${yt + h}V${yt + c}q0,${-c} ${c},${-c}H${x + bw - c}q${c},0 ${c},${c}V${yt + h}Z` }));
+    });
+    if (i % every === 0 || i === n - 1) if (i === n - 1 || n - 1 - i >= every * 0.6) s.append(svg('text', { x: L + slot * (i + .5), y: H - 7, 'text-anchor': 'middle' }, `${+r.day.slice(5, 7)}/${+r.day.slice(8)}`));
+    const hit = svg('rect', { x: L + slot * i, y: T, width: slot, height: H - T - B, fill: 'transparent' });
+    hit.onpointerenter = hit.onpointermove = () => {
+      band.setAttribute('x', L + slot * i); band.setAttribute('visibility', 'visible');
+      const tip = $('tip'); tip.textContent = ''; tip.hidden = false;
+      tip.append(el('div', { class: 'd' }, md(r.day)));
+      for (const k of KINDS) { const row = el('div', { class: 'r' }); const ln = el('span', { class: 'ln' }); ln.style.background = `var(${k[2]})`; row.append(ln, el('span', {}, k[1]), el('b', {}, num(r[k[0]]))); tip.append(row); }
+      const t = el('div', { class: 'r t' }); t.append(el('span', {}, '합계'), el('b', {}, num(r.sum))); tip.append(t);
+      const cx = L + slot * (i + .5), left = cx + 12 + tip.offsetWidth > W ? cx - 12 - tip.offsetWidth : cx + 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = T + 'px';
+    };
+    hit.onpointerleave = () => { band.setAttribute('visibility', 'hidden'); $('tip').hidden = true; };
+    s.append(hit);
+  });
+  box.append(s, el('div', { id: 'tip', hidden: '' }));
+}
+
+function render() {
+  const body = $('body'); body.className = ''; body.textContent = '';
+  const total = Object.fromEntries(KINDS.map(k => [k[0], 0])), byDay = {};
+  for (const r of data.days) { if (!(r.kind in total)) continue; total[r.kind] += r.n; (byDay[r.day] = byDay[r.day] || {})[r.kind] = r.n; }
+  const all = KINDS.reduce((a, k) => a + total[k[0]], 0), first = data.days.length ? data.days[0].day : data.today;
+  const from = data.since || first, cal = calendar(from, data.today).map(day => { const d = byDay[day] || {}; const r = { day }; let sum = 0; for (const k of KINDS) sum += r[k[0]] = d[k[0]] || 0; r.sum = sum; return r; });
+  $('span').textContent = `${md(from)} ~ ${md(data.today)}`;
+
+  const kpis = el('div', { class: 'kpis' }), hero = el('div', { class: 'card kpi hero' });
+  const dev = { iphone: 0, ipad: 0 }; for (const m of data.models) if (m.target in dev) dev[m.target] += m.n;
+  hero.append(el('div', { class: 'lb' }, '만든 횟수'), el('div', { class: 'v' }, num(all)), el('div', { class: 'x' }, `아이폰 ${num(dev.iphone)} · 아이패드 ${num(dev.ipad)}`));
+  kpis.append(hero);
+  for (const k of KINDS) {
+    const c = el('div', { class: 'card kpi' }), lb = el('div', { class: 'lb' }), key = el('span', { class: 'key' }); key.style.background = `var(${k[2]})`;
+    lb.append(key, el('span', {}, k[1])); c.append(lb, el('div', { class: 'v' }, num(total[k[0]])), el('div', { class: 'x' }, all ? `전체의 ${Math.round(total[k[0]] / all * 100)}%` : ' '));
+    kpis.append(c);
+  }
+  body.append(kpis);
+  if (!all) { body.append(el('p', { class: 'empty' }, '이 기간에는 아직 기록이 없어요.')); return; }
+
+  const dc = el('div', { class: 'card' }), legend = el('div', { class: 'legend' }), plot = el('div', { id: 'daily' });
+  for (const k of KINDS) { const s = el('span'), key = el('span', { class: 'key' }); key.style.background = `var(${k[2]})`; s.append(key, el('span', {}, k[1])); legend.append(s); }
+  const dt = el('details'), tb = el('table'); dt.append(el('summary', {}, '표로 보기'));
+  tb.append(el('thead')); tb.tHead.append(el('tr')); for (const h of ['날짜', ...KINDS.map(k => k[1]), '합계']) tb.tHead.rows[0].append(el('th', {}, h));
+  const tbody = el('tbody'); for (const r of [...cal].reverse()) { if (!r.sum) continue; const tr = el('tr'); tr.append(el('td', {}, md(r.day)), ...KINDS.map(k => el('td', r[k[0]] ? {} : { class: 'z' }, num(r[k[0]]))), el('td', {}, num(r.sum))); tbody.append(tr); }
+  tb.append(tbody); const tw = el('div', { class: 'wrap' }); tw.append(tb); dt.append(tw);
+  dc.append(el('h2', {}, '날짜별 만든 횟수'), el('div', { class: 'sub' }, '하루에 내려받은 PNG와 배경화면 파일 수'), legend, plot, dt);
+  body.append(dc); daily(plot, cal); onresize = () => daily(plot, cal);
+
+  // which pictures and characters, by the slot they were put in
+  const known = new Map([...cfg.arts.map(a => [a.id, { name: a.label, thumb: `assets/thumb/${a.id}.jpg` }]), ...cfg.chars.map(c => ['ch:' + c.id, { name: c.name, thumb: `assets/thumb/ch_${c.id}.jpg` }])]);
+  const use = new Map();
+  for (const r of data.items) {              // one row per name: the phone and tablet cuts of a picture are the same picture
+    const k = known.get(r.item); if (!k) continue;
+    const u = use.get(k.name) || { sum: 0, k }; u[r.role] = (u[r.role] || 0) + r.n; u.sum += r.n; use.set(k.name, u);
+  }
+  const ranked = [...use].sort((a, b) => b[1].sum - a[1].sum), most = ranked.length ? ranked[0][1].sum : 1;
+  const ic = el('div', { class: 'card' }), it = el('table'); it.append(el('thead')); it.tHead.append(el('tr'));
+  for (const h of ['그림 · 캐릭터', ...ROLES.map(r => r[1]), '합계', '']) it.tHead.rows[0].append(el('th', {}, h));
+  const ib = el('tbody');
+  for (const [, u] of ranked) {
+    const k = u.k, tr = el('tr'), who = el('div', { class: 'who' }), bar = el('td', { class: 'bar' }), fill = el('i');
+    who.append(el('img', { src: k.thumb, alt: '', loading: 'lazy' }), el('span', {}, k.name)); const td = el('td'); td.append(who);
+    fill.style.width = u.sum / most * 100 + '%'; bar.append(fill);
+    tr.append(td, ...ROLES.map(r => el('td', u[r[0]] ? {} : { class: 'z' }, num(u[r[0]] || 0))), el('td', {}, num(u.sum)), bar); ib.append(tr);
+  }
+  it.append(ib); const iw = el('div', { class: 'wrap' }); iw.append(it);
+  ic.append(el('h2', {}, '많이 쓴 그림과 캐릭터'), el('div', { class: 'sub' }, '어느 칸에 넣어서 만들었는지. 한 번 만들 때 여러 장이 들어가면 각각 셉니다'), ranked.length ? iw : el('p', { class: 'empty' }, '기록이 없어요.'));
+
+  const mc = el('div', { class: 'card' }), mt = el('table'); mt.append(el('thead')); mt.tHead.append(el('tr'));
+  for (const h of ['기종', '횟수', '']) mt.tHead.rows[0].append(el('th', {}, h));
+  const mb = el('tbody'), ms = [...data.models].sort((a, b) => b.n - a.n), mmax = ms.length ? ms[0].n : 1;
+  for (const m of ms) {
+    const label = ((cfg.models[m.target] || {})[m.model]) || m.model, tr = el('tr'), bar = el('td', { class: 'bar' }), fill = el('i'); fill.style.width = m.n / mmax * 100 + '%'; bar.append(fill);
+    tr.append(el('td', {}, `${m.target === 'ipad' ? '아이패드' : '아이폰'} ${label}`), el('td', {}, num(m.n)), bar); mb.append(tr);
+  }
+  mt.append(mb); const mw = el('div', { class: 'wrap' }); mw.append(mt);
+  mc.append(el('h2', {}, '기종'), el('div', { class: 'sub' }, '어떤 화면 크기로 만들었는지'), mw);
+  const two = el('div', { class: 'two' }); two.append(ic, mc); body.append(two);
+}
+
+async function load() {
+  $('body').classList.add('stale');          // the old numbers stay in place, dimmed, until the new ones arrive
+  try {
+    cfg = cfg || await (await fetch('assets/config.json')).json();
+    const r = await fetch('api/stats' + (days ? '?days=' + days : '')); if (!r.ok) throw 0;
+    data = await r.json(); render();
+  } catch (e) {
+    const body = $('body'); body.className = ''; body.textContent = '';
+    body.append(el('p', { class: 'empty' }, '통계를 불러오지 못했어요. 통계는 Cloudflare에 올린 사이트(또는 wrangler pages dev)에서만 나옵니다.'));
+  }
+}
+$('range').onclick = e => { const b = e.target.closest('button'); if (!b) return; days = +b.dataset.d; for (const x of $('range').children) x.classList.toggle('on', x === b); load(); };
+load();
+</script>
+</body>
+</html>

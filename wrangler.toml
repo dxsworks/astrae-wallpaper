@@ -1,0 +1,9 @@
+# Cloudflare Pages: static files from site/, functions from functions/ (the visitor counters), D1 for the counts.
+name = "astrae-wallpaper"
+pages_build_output_dir = "site"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "astrae-wallpaper-stats"
+database_id = "00000000-0000-0000-0000-000000000000"   # put the id that `npx wrangler d1 create astrae-wallpaper-stats` prints

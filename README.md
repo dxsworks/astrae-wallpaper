@@ -21,7 +21,12 @@ site/                 올라가는 것 전부. 빌드 단계 없음
   js/sim.js           CAML 근사 렌더러(자이로 프로젝트 tools/sim_caml.py 이식). 캐릭터 미리보기에 쓴다
   js/caml.js          CAML 작성기와 구성 → 문서 조립(build.py Doc, make_tendies.py Dev·lens·assemble 이식)
   js/tendies.js       포장: 바이너리 plist 작성, iOS 27 식별자 처리(ios27_fix), zip
+  stats.html          제작 통계 대시보드(링크는 걸지 않았다. 주소를 직접 연다)
   assets/             그림·캐릭터·문구 레이어·템플릿. git에는 넣지 않는다(아래)
+functions/            Cloudflare Pages Functions. 사이트에서 서버가 하는 일은 이것뿐이다
+  api/made.js         POST /api/made: 내려받을 때 고른 그림·기종을 횟수로 센다
+  api/stats.js        GET /api/stats: 대시보드에 줄 합계
+wrangler.toml         Pages 설정: site/ 를 올리고, 횟수를 담는 D1(DB)을 묶는다
 tools/
   extract_assets.py   site/assets 를 다시 뽑는다
   sync_guide.py       원본 툴의 적용 가이드를 가져와 사이트에 맞게 고친다
@@ -55,6 +60,16 @@ python tools/extract_assets.py --tool "<배경화면 툴 폴더>" [--gyro C:\pro
 원본 툴에서 그림을 더하거나 문구 배치를 바꿨으면 그쪽에서 `python make_new.py overlays`를 먼저 돌린 뒤 이 스크립트를 다시 돌린다. `make_tendies.py`의 조립 방식이 바뀌면 `site/js/caml.js`도 같이 고쳐야 한다. 맞게 고쳤는지는 아래 비교로 본다.
 
 지금 크기(2026-12-10): 475개 파일, 108MB. 그림 38MB, 캐릭터 18명 64MB, 문구 레이어 3MB. 가장 큰 파일은 `art/map.webp` 9.3MB다. 캐릭터 그림은 원본 PNG(캐릭터당 약 21MB)를 WebP 품질 92로 줄였고, 내보낼 때 브라우저가 다시 PNG로 바꿔 넣는다.
+
+## 제작 통계
+
+방문자가 PNG나 배경화면 파일을 내려받으면 `site/js/app.js`의 `count()`가 `/api/made`로 고른 것만 보낸다: 종류(PNG, iOS 27, iOS 26 이하), 기기와 기종, 칸마다 넣은 그림·캐릭터 id. 서버는 D1의 `made` 표에 날짜별 횟수만 더한다. 주소(IP), 브라우저, 쿠키, 개별 기록은 남기지 않아서 누가 만들었는지는 알 수 없다. 표는 첫 요청 때 저절로 만들어진다.
+
+- 대시보드: `/stats.html`. 기간(7일·30일·90일·전체), 만든 횟수, 날짜별 추이, 많이 쓴 그림·캐릭터(어느 칸에 넣었는지), 기종.
+- 대시보드와 `/api/stats`는 주소를 아는 사람이면 볼 수 있다. 합계뿐이라 열어 두었고, 사이트에서 링크는 걸지 않았다.
+- `/api/made`는 같은 사이트에서 온 요청만 받고 값의 모양만 검사한다. 누군가 일부러 숫자를 부풀릴 수는 있다. 대시보드는 `config.json`에 없는 id를 버린다.
+- 로컬에서 보기: `npx wrangler pages dev --port 8792` 후 http://127.0.0.1:8792/stats.html. 로컬 D1(`.wrangler/`)을 쓰고 실제 숫자와는 무관하다. `tools/serve.py`로 띄우면 함수가 없어서 통계는 나오지 않고, 내보내기는 그대로 된다.
+- 숫자 지우기: `npx wrangler d1 execute astrae-wallpaper-stats --remote --command "DELETE FROM made"`
 
 ## 적용 가이드 다시 가져오기
 
@@ -120,8 +135,10 @@ python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.te
 다시 올리기(이 PC에서, 자산이 `site/assets`에 있어야 한다):
 
 ```
-npx wrangler pages deploy site --project-name astrae-wallpaper --branch main
+npx wrangler pages deploy --project-name astrae-wallpaper --branch main
 ```
+
+올릴 폴더(`site`)와 D1 묶음은 `wrangler.toml`에서 읽고, `functions/`도 같이 올라간다. 통계를 처음 켤 때 한 번 할 일: D1 권한을 더해 로그인하고(`npx wrangler login --scopes account:read user:read pages:write d1:write`), `npx wrangler d1 create astrae-wallpaper-stats`가 알려 주는 id를 `wrangler.toml`의 `database_id`에 적는다. 이걸 하기 전에는 위 명령으로 올리지 않는다(D1이 없어 기록이 실패한다).
 
 처음 한 번 한 일과 알아 둘 점:
 

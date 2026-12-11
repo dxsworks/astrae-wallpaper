@@ -359,10 +359,15 @@ async function working(fn) {
 function picture() {
   const c = canvas(...size()); paint(view(c), { ...state(), grid: false, chrome: false, preview: false }); return c;
 }
+// anonymous count of what was made (functions/api/made.js): which pictures in which slot, nothing about the person
+function count(kind, roles) {
+  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles }) }).catch(() => {});
+}
 $('png').onclick = () => working(async () => {
   const c = picture(), blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
   const what = playing ? (aodView ? 'aod' : 'lock') : cur().replace('ch:', '');
   download(blob, `astrae_${target}_${model[target]}_${what}.png`);
+  count('png', { png: playing ? (aodView && aod[target] ? [aod[target]] : filled().map(f => f.k)) : [cur()] });
   return `PNG를 저장했어요 · ${c.width}×${c.height}`;
 });
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
@@ -382,6 +387,7 @@ async function build(variant = $('ios').value) {
 $('tendies').onclick = () => working(async () => {
   const out = await build();
   download(out.blob, `astrae_${target}_${$('ios').value}.tendies`);
+  count($('ios').value, { lock: filled().map(f => f.k), unlock: [unlock[target]].filter(Boolean), aod: [aod[target]].filter(Boolean) });
   return `배경화면 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
 });
 
