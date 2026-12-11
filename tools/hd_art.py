@@ -79,12 +79,9 @@ def main():
         w0 = art.setdefault('w0', art['w'])            # the width compositions were saved against
         out = upscale(im, size, a.cugan)
         out.save(os.path.join(A, 'art', f'{i}.webp'), quality=90, method=6)
-        th = Image.open(os.path.join(a.tool, 'out', 'tool', f'th_{i}.jpg')); tw, thh = th.size
-        if base != i:                                   # the old phone thumbnail shows Gemini's redrawn picture
-            r = max(tw / out.width, thh / out.height); t = out.resize((round(out.width * r), round(out.height * r)), Image.LANCZOS)
-            th = t.crop(((t.width - tw) // 2, (t.height - thh) // 2, (t.width - tw) // 2 + tw, (t.height - thh) // 2 + thh))
-        else:
-            th = ImageEnhance.Color(th.convert('RGB')).enhance(k)
+        # a phone picture's tile shows its original (import_folder.py makes it so): the middle of the tall picture
+        # cut to a landscape tile is mostly the sky Gemini added, with the faces below it
+        th = ImageEnhance.Color(Image.open(os.path.join(a.tool, 'out', 'tool', f'th_{i}.jpg')).convert('RGB')).enhance(k)
         th.save(os.path.join(A, 'thumb', f'{i}.jpg'), quality=90)
         art['w'], art['h'], art['up'] = out.width, out.height, round(out.width / w0, 4)
         json.dump(cfg, open(cp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))   # after each: a stop keeps what is done
