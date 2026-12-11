@@ -21,11 +21,11 @@ site/                 올라가는 것 전부. 빌드 단계 없음
   js/sim.js           CAML 근사 렌더러(자이로 프로젝트 tools/sim_caml.py 이식). 캐릭터 미리보기에 쓴다
   js/caml.js          CAML 작성기와 구성 → 문서 조립(build.py Doc, make_tendies.py Dev·lens·assemble 이식)
   js/tendies.js       포장: 바이너리 plist 작성, iOS 27 식별자 처리(ios27_fix), zip
-  stats.html          제작 통계 대시보드(링크는 걸지 않았다. 주소를 직접 연다)
+  stats.html          제작 통계 대시보드. 키를 아는 사람(사이트 주인)만 숫자를 본다
   assets/             그림·캐릭터·문구 레이어·템플릿. git에는 넣지 않는다(아래)
 functions/            Cloudflare Pages Functions. 사이트에서 서버가 하는 일은 이것뿐이다
   api/made.js         POST /api/made: 내려받을 때 고른 그림·기종을 횟수로 센다
-  api/stats.js        GET /api/stats: 대시보드에 줄 합계
+  api/stats.js        GET /api/stats: 대시보드에 줄 합계. x-stats-key 헤더가 STATS_KEY와 같아야 한다
 wrangler.toml         Pages 설정: site/ 를 올리고, 횟수를 담는 D1(DB)을 묶는다
 tools/
   extract_assets.py   site/assets 를 다시 뽑는다
@@ -63,13 +63,14 @@ python tools/extract_assets.py --tool "<배경화면 툴 폴더>" [--gyro C:\pro
 
 ## 제작 통계
 
-방문자가 PNG나 배경화면 파일을 내려받으면 `site/js/app.js`의 `count()`가 `/api/made`로 고른 것만 보낸다: 종류(PNG, iOS 27, iOS 26 이하), 기기와 기종, 칸마다 넣은 그림·캐릭터 id. 서버는 D1의 `made` 표에 날짜별 횟수만 더한다. 주소(IP), 브라우저, 쿠키, 개별 기록은 남기지 않아서 누가 만들었는지는 알 수 없다. 표는 첫 요청 때 저절로 만들어진다.
+방문자가 PNG나 배경화면 파일을 내려받으면 `site/js/app.js`의 `count()`가 `/api/made`로 고른 것만 보낸다: 종류(PNG, iOS 27, iOS 26 이하), 기기와 기종, 칸마다 넣은 그림·캐릭터 id, 그리고 조합 전체(잠금화면 다섯 칸의 순서, 밀어 올릴 때, 꺼진 화면, 제목·문구 넣기). 서버는 D1의 `made` 표(그림별)와 `combo` 표(조합별)에 날짜별 횟수만 더한다. 위치·확대는 보내지 않는다. 주소(IP), 브라우저, 쿠키, 개별 기록은 남기지 않아서 누가 만들었는지는 알 수 없다. 표는 첫 요청 때 저절로 만들어진다.
 
-- 대시보드: `/stats.html`. 기간(7일·30일·90일·전체), 만든 횟수, 날짜별 추이, 많이 쓴 그림·캐릭터(어느 칸에 넣었는지), 기종.
-- 대시보드와 `/api/stats`는 주소를 아는 사람이면 볼 수 있다. 합계뿐이라 열어 두었고, 사이트에서 링크는 걸지 않았다.
+- 대시보드: `/stats.html`. 기간(7일·30일·90일·전체), 만든 횟수, 날짜별 추이, 많이 쓴 그림·캐릭터(어느 칸에 넣었는지), 기종, 내보낸 조합(같은 조합은 한 줄, 파일 종류와 기종은 그 안에 나눠 보인다. 많은 순 200개까지).
+- 숫자는 주인만 본다. `/api/stats`는 요청의 `x-stats-key`가 Cloudflare에 넣어 둔 비밀 값 `STATS_KEY`와 같을 때만 답하고, 비밀 값이 없으면 아무에게도 답하지 않는다. 대시보드에서 키를 한 번 넣으면 그 브라우저에 저장되고, 오른쪽 위 잠그기로 지운다. 페이지 자체(`stats.html`)는 공개 파일이지만 키 없이는 입력칸만 보인다.
+- 키 정하기와 바꾸기: `npx wrangler pages secret put STATS_KEY --project-name astrae-wallpaper` 를 실행하고 값을 직접 입력한다(채팅이나 파일에 적지 않는다). 바꾸면 다음 배포부터 새 키가 쓰인다.
 - `/api/made`는 같은 사이트에서 온 요청만 받고 값의 모양만 검사한다. 누군가 일부러 숫자를 부풀릴 수는 있다. 대시보드는 `config.json`에 없는 id를 버린다.
-- 로컬에서 보기: `npx wrangler pages dev --port 8792` 후 http://127.0.0.1:8792/stats.html. 로컬 D1(`.wrangler/`)을 쓰고 실제 숫자와는 무관하다. `tools/serve.py`로 띄우면 함수가 없어서 통계는 나오지 않고, 내보내기는 그대로 된다.
-- 숫자 지우기: `npx wrangler d1 execute astrae-wallpaper-stats --remote --command "DELETE FROM made"`
+- 로컬에서 보기: `.dev.vars.example`을 `.dev.vars`로 복사해 아무 테스트 키나 적고(git에 안 올라간다) `npx wrangler pages dev --port 8792` 후 http://127.0.0.1:8792/stats.html. 로컬 D1(`.wrangler/`)을 쓰고 실제 숫자와는 무관하다. `wrangler.toml`의 빈 `[vars]` 표는 지우지 않는다: 없으면 wrangler 4.173의 `pages dev`가 `.dev.vars` 값을 함수에 넘기지 않는다. `tools/serve.py`로 띄우면 함수가 없어서 통계는 나오지 않고, 내보내기는 그대로 된다.
+- 숫자 지우기: `npx wrangler d1 execute astrae-wallpaper-stats --remote --command "DELETE FROM made; DELETE FROM combo"`
 
 ## 적용 가이드 다시 가져오기
 
@@ -138,7 +139,7 @@ python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.te
 npx wrangler pages deploy --project-name astrae-wallpaper --branch main
 ```
 
-올릴 폴더(`site`)와 D1 묶음은 `wrangler.toml`에서 읽고, `functions/`도 같이 올라간다. 통계를 처음 켤 때 한 번 할 일: D1 권한을 더해 로그인하고(`npx wrangler login --scopes account:read user:read pages:write d1:write`), `npx wrangler d1 create astrae-wallpaper-stats`가 알려 주는 id를 `wrangler.toml`의 `database_id`에 적는다. 이걸 하기 전에는 위 명령으로 올리지 않는다(D1이 없어 기록이 실패한다).
+올릴 폴더(`site`)와 D1 묶음은 `wrangler.toml`에서 읽고, `functions/`도 같이 올라간다. 통계를 처음 켤 때 한 번 할 일: D1 권한을 더해 로그인하고(`npx wrangler login --scopes account:read user:read pages:write d1:write`), `npx wrangler d1 create astrae-wallpaper-stats`가 알려 주는 id를 `wrangler.toml`의 `database_id`에 적고, 위의 `pages secret put STATS_KEY`로 키를 정한다. 이걸 하기 전에는 위 명령으로 올리지 않는다(D1이 없어 기록이 실패한다).
 
 처음 한 번 한 일과 알아 둘 점:
 

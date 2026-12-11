@@ -7,3 +7,7 @@ compatibility_date = "2025-01-01"
 binding = "DB"
 database_name = "astrae-wallpaper-stats"
 database_id = "00000000-0000-0000-0000-000000000000"   # put the id that `npx wrangler d1 create astrae-wallpaper-stats` prints
+
+# No plain variables. STATS_KEY is a secret (README). The empty table is kept on purpose: without it,
+# `wrangler pages dev` (4.173) drops the .dev.vars values from the functions env.
+[vars]

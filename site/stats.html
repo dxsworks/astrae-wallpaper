@@ -11,7 +11,7 @@
     --grid: #1E293B; --axis: #334155;
     --s1: #338ced; --s2: #e76624; --s3: #00a888;      /* file iOS 27 · file iOS 26 · PNG (validated on --panel) */
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 Inter, system-ui, "Malgun Gothic", sans-serif; }
   header { display: flex; gap: 12px; align-items: center; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--muted); }
   header strong { font-size: 16px; margin-right: auto; }
@@ -47,24 +47,37 @@
   details { margin-top: 10px; color: var(--fg-2); font-size: 13px; } summary { cursor: pointer; width: max-content; }
   .note { color: var(--fg-2); font-size: 13px; } .empty { color: var(--fg-2); padding: 24px 0; text-align: center; }
   .stale { opacity: .5; transition: opacity .15s; }
+  #lock { max-width: 360px; margin: 64px auto; display: grid; gap: 12px; }
+  #lock input { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: var(--r); height: 40px; padding: 0 12px; }
+  #lock button, #out { font: inherit; color: var(--fg); background: var(--muted); border: 0; border-radius: var(--r); height: 36px; padding: 0 14px; cursor: pointer; }
+  #lock .bad { color: #f18a59; font-size: 13px; min-height: 1.5em; margin: 0; }
+  .combo td { vertical-align: middle; } .combo td:first-child { white-space: nowrap; }
+  .slots { display: flex; gap: 4px; align-items: center; }
+  .slots .s { width: 30px; height: 30px; border-radius: 5px; background: var(--card); flex: none; object-fit: cover; }
+  .slots .s.mid { outline: 2px solid var(--fg-2); outline-offset: 1px; }
+  .slots .s.none { background: transparent; border: 1px dashed var(--border); }
+  .slots .gap { width: 10px; } .slots .lb { color: var(--fg-2); font-size: 11px; margin: 0 2px 0 4px; }
+  .tag { display: inline-flex; gap: 5px; align-items: center; color: var(--fg-2); }
+  .kinds { display: flex; gap: 4px 12px; justify-content: flex-end; flex-wrap: wrap; } .combo td.dev { color: var(--fg-2); }
   @media (max-width: 860px) { .kpis { grid-template-columns: 1fr 1fr; } .kpi.hero { grid-column: 1 / -1; } .two { grid-template-columns: 1fr; } main { padding: 16px 14px 48px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header><strong>제작 통계</strong><a href="./">구성 툴</a></header>
+<header><strong>제작 통계</strong><button id="out" hidden title="이 브라우저에 저장한 키를 지워요">잠그기</button><a href="./">구성 툴</a></header>
 <main>
-  <div class="filters"><span>기간</span>
+  <form id="lock" hidden><label for="key">통계 키</label><input id="key" type="password" autocomplete="current-password" required><p class="bad" id="bad"></p><button>열기</button></form>
+  <div class="filters" id="filters" hidden><span>기간</span>
     <div class="seg" id="range" role="group" aria-label="기간">
       <button data-d="7">7일</button><button data-d="30" class="on">30일</button><button data-d="90">90일</button><button data-d="0">전체</button>
     </div><span id="span"></span></div>
   <div id="body">
     <p class="empty" id="msg">불러오는 중이에요.</p>
   </div>
-  <p class="note">방문자가 PNG나 배경화면 파일을 내려받을 때마다 고른 그림과 기종만 횟수로 셉니다. 누가 만들었는지는 기록하지 않습니다. 날짜는 한국 시간 기준입니다.</p>
+  <p class="note" id="note" hidden>방문자가 PNG나 배경화면 파일을 내려받을 때마다 고른 그림, 조합, 기종만 횟수로 셉니다. 누가 만들었는지는 기록하지 않습니다. 날짜는 한국 시간 기준입니다.</p>
 </main>
 <script>
-// Dashboard of the counters kept by functions/api/made.js. Names and thumbnails come from assets/config.json;
+// Dashboard of the counters kept by functions/api/made.js, for the site owner only (functions/api/stats.js checks a key). Names and thumbnails come from assets/config.json;
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
 const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['png', 'PNG 그림', '--s3']];
@@ -73,6 +86,7 @@ const num = n => n.toLocaleString('ko-KR');
 const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const svg = (tag, attrs = {}, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
+const KEY = 'astrae-wallpaper:stats-key';
 let cfg, data, days = 30;
 
 function calendar(from, to) {                 // every date from..to, so a day nobody made anything still has a slot
@@ -174,19 +188,80 @@ function render() {
   mt.append(mb); const mw = el('div', { class: 'wrap' }); mw.append(mt);
   mc.append(el('h2', {}, '기종'), el('div', { class: 'sub' }, '어떤 화면 크기로 만들었는지'), mw);
   const two = el('div', { class: 'two' }); two.append(ic, mc); body.append(two);
+  body.append(combos(known));
+}
+
+// one row per exported composition: the five lock-screen slots (left tilt .. right tilt), swipe-up, AOD
+function combos(known) {
+  const card = el('div', { class: 'card' }), KIND = Object.fromEntries(KINDS.map(k => [k[0], k]));
+  const SHORT = { png: 'PNG', ios27: 'iOS 27', ios26: 'iOS 26 이하' };
+  const pic = (id, cls = '') => {
+    const k = id && known.get(id);
+    if (!k) return el('span', { class: 's none' + cls, title: id ? '지금은 없는 그림' : '빈 칸' });
+    return el('img', { class: 's' + cls, src: k.thumb, alt: k.name, title: k.name, loading: 'lazy' });
+  };
+  const groups = new Map();                    // one row per device + composition; file kind and model are listed inside it
+  for (const r of data.combos || []) {
+    let c; try { c = JSON.parse(r.combo); } catch (e) { continue; }
+    const key = r.target + ' ' + r.combo, g = groups.get(key) || { target: r.target, c, n: 0, last: '', kinds: {}, models: {} };
+    g.n += r.n; if (r.last > g.last) g.last = r.last;
+    g.kinds[r.kind] = (g.kinds[r.kind] || 0) + r.n; g.models[r.model] = (g.models[r.model] || 0) + r.n;
+    groups.set(key, g);
+  }
+  const rows = [...groups.values()].sort((a, b) => b.n - a.n || (b.last > a.last ? 1 : -1));
+  const t = el('table', { class: 'combo' }); t.append(el('thead')); t.tHead.append(el('tr'));
+  for (const h of ['조합', '종류', '기종', '제목·문구', '횟수', '마지막']) t.tHead.rows[0].append(el('th', {}, h));
+  const tb = el('tbody');
+  for (const r of rows) {
+    const c = r.c, tr = el('tr'), slots = el('div', { class: 'slots' });
+    if (c.png) { slots.append(el('span', { class: 'lb' }, 'PNG')); c.png.forEach(id => slots.append(pic(id))); }
+    else {
+      slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === 2 ? ' mid' : '')));
+      slots.append(el('span', { class: 'gap' }), el('span', { class: 'lb' }, '밀기'), pic(c.unlock));
+      if (r.target === 'iphone') slots.append(el('span', { class: 'lb' }, 'AOD'), pic(c.aod));
+    }
+    const names = c.png ? c.png : [...c.lock.filter(Boolean), c.unlock, c.aod].filter(Boolean);
+    slots.title = [...new Set(names.map(id => (known.get(id) || { name: id }).name))].join(', ');
+    const td0 = el('td'); td0.append(slots);
+    const td1 = el('td'), kinds = el('div', { class: 'kinds' });
+    for (const [kind, n] of Object.entries(r.kinds).sort((a, b) => b[1] - a[1])) {
+      const k = KIND[kind] || [kind, kind, '--fg-2'], tag = el('span', { class: 'tag' }), key = el('span', { class: 'key' });
+      key.style.background = `var(${k[2]})`; tag.append(key, el('span', {}, `${SHORT[kind] || kind} ${num(n)}`)); kinds.append(tag);
+    }
+    td1.append(kinds);
+    const ms = Object.entries(r.models).sort((a, b) => b[1] - a[1]), label = m => ((cfg.models[r.target] || {})[m]) || m;
+    const dev = el('td', { class: 'dev', title: ms.map(([m, n]) => `${label(m)} ${n}`).join(', ') }, `${r.target === 'ipad' ? '아이패드' : '아이폰'} ${label(ms[0][0])}${ms.length > 1 ? ` 외 ${ms.length - 1}` : ''}`);
+    tr.append(td0, td1, dev, el('td', {}, c.text ? '넣음' : '뺌'), el('td', {}, num(r.n)), el('td', {}, md(r.last)));
+    tb.append(tr);
+  }
+  t.append(tb); const w = el('div', { class: 'wrap' }); w.append(t);
+  card.append(el('h2', {}, '내보낸 조합'), el('div', { class: 'sub' }, '많이 만든 순서. 잠금화면 다섯 칸은 왼쪽 기울임부터 오른쪽 기울임까지이고, 테두리가 있는 칸이 가운데예요. 기종 칸에 마우스를 올리면 기종별 횟수가 나와요'),
+    rows.length ? w : el('p', { class: 'empty' }, '기록이 없어요.'));
+  return card;
 }
 
 async function load() {
   $('body').classList.add('stale');          // the old numbers stay in place, dimmed, until the new ones arrive
   try {
     cfg = cfg || await (await fetch('assets/config.json')).json();
-    const r = await fetch('api/stats' + (days ? '?days=' + days : '')); if (!r.ok) throw 0;
-    data = await r.json(); render();
+    const r = await fetch('api/stats' + (days ? '?days=' + days : ''), { headers: { 'x-stats-key': localStorage.getItem(KEY) || '' } });
+    if (r.status === 401) { locked(localStorage.getItem(KEY) ? '키가 맞지 않아요.' : ''); return; }
+    if (!r.ok) throw 0;
+    data = await r.json(); opened(); render();
   } catch (e) {
     const body = $('body'); body.className = ''; body.textContent = '';
     body.append(el('p', { class: 'empty' }, '통계를 불러오지 못했어요. 통계는 Cloudflare에 올린 사이트(또는 wrangler pages dev)에서만 나옵니다.'));
   }
 }
+// the owner's key lives in this browser only (localStorage); the server checks it on every request
+function locked(msg) {
+  localStorage.removeItem(KEY); $('body').className = ''; $('body').textContent = '';
+  for (const id of ['filters', 'note', 'out']) $(id).hidden = true;
+  $('lock').hidden = false; $('bad').textContent = msg; $('key').value = ''; $('key').focus();
+}
+function opened() { $('lock').hidden = true; for (const id of ['filters', 'note', 'out']) $(id).hidden = false; }
+$('lock').onsubmit = e => { e.preventDefault(); localStorage.setItem(KEY, $('key').value); load(); };
+$('out').onclick = () => locked('');
 $('range').onclick = e => { const b = e.target.closest('button'); if (!b) return; days = +b.dataset.d; for (const x of $('range').children) x.classList.toggle('on', x === b); load(); };
 load();
 </script>

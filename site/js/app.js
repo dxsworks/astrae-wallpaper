@@ -361,7 +361,8 @@ function picture() {
 }
 // anonymous count of what was made (functions/api/made.js): which pictures in which slot, nothing about the person
 function count(kind, roles) {
-  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles }) }).catch(() => {});
+  const combo = kind === 'png' ? { png: roles.png, text: text[target] } : { lock: lens[target], unlock: unlock[target], aod: aod[target], text: text[target] };
+  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
 $('png').onclick = () => working(async () => {
   const c = picture(), blob = await new Promise(ok => c.toBlob(ok, 'image/png'));

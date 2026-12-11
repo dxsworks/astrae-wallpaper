@@ -1,0 +1,3 @@
+# Copy to .dev.vars for `npx wrangler pages dev`. The real key is set on Cloudflare with
+# `npx wrangler pages secret put STATS_KEY --project-name astrae-wallpaper` and never written here.
+STATS_KEY=put-a-local-test-key-here

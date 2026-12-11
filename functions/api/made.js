@@ -1,9 +1,19 @@
-// POST /api/made  { kind, target, model, roles: { lock: [id...], unlock: [id], aod: [id], png: [id] } }
+// POST /api/made  { kind, target, model, roles: { lock: [id...], unlock: [id], aod: [id], png: [id] }, combo }
+//   combo, a wallpaper file: { lock: [5 slots, id or null, left tilt .. right tilt], unlock: id|null, aod: id|null, text: bool }
+//   combo, a PNG:            { png: [id...], text: bool }
 // The page sends this after an export. Ids are checked for shape only; the dashboard ignores ids it does not know.
-import { TABLE, today } from '../_shared.js';
+import { TABLE, COMBOS, today } from '../_shared.js';
 
 const KIND = ['png', 'ios27', 'ios26'], TARGET = ['iphone', 'ipad'], ROLE = ['lock', 'unlock', 'aod', 'png'];
 const ID = /^(ch:)?\w{1,40}$/, MODEL = /^\d{3,5}x\d{3,5}$/;
+const id = v => typeof v === 'string' && ID.test(v), slot = v => v === null || id(v);
+
+function canonical(kind, c) {                  // the composition re-written in one fixed shape, or null if it is not one
+  if (!c || typeof c !== 'object' || typeof c.text !== 'boolean') return null;
+  if (kind === 'png') return Array.isArray(c.png) && c.png.length >= 1 && c.png.length <= 5 && c.png.every(id) ? JSON.stringify({ png: c.png, text: c.text }) : null;
+  const ok = Array.isArray(c.lock) && c.lock.length === 5 && c.lock.every(slot) && c.lock.some(Boolean) && slot(c.unlock ?? null) && slot(c.aod ?? null);
+  return ok ? JSON.stringify({ lock: c.lock, unlock: c.unlock ?? null, aod: c.aod ?? null, text: c.text }) : null;
+}
 
 export async function onRequestPost({ request, env }) {
   const bad = () => new Response(null, { status: 400 });
@@ -16,7 +26,9 @@ export async function onRequestPost({ request, env }) {
     if (!ids.every(id => typeof id === 'string' && ID.test(id))) return bad();
     rows.push(...ids.map(id => [role, id]));
   }
+  const combo = canonical(j.kind, j.combo); if (!combo) return bad();
   const add = env.DB.prepare('INSERT INTO made VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1');
-  await env.DB.batch([env.DB.prepare(TABLE), ...rows.map(([role, item]) => add.bind(today(), j.kind, j.target, j.model, role, item))]);
+  await env.DB.batch([env.DB.prepare(TABLE), env.DB.prepare(COMBOS), ...rows.map(([role, item]) => add.bind(today(), j.kind, j.target, j.model, role, item)),
+    env.DB.prepare('INSERT INTO combo VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1').bind(today(), j.kind, j.target, j.model, combo)]);
   return new Response(null, { status: 204 });
 }
