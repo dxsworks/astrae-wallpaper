@@ -58,7 +58,7 @@ Impactor 로그인(Apple ID), 기기로 파일 옮기기, Erosion 안에서 누�
 
 - 사이트: 버전 메뉴에서 `Android`를 고르면 밀어 올릴 때·꺼진 화면 칸이 숨고, 캐릭터는 잠금화면에 못 넣는다. 배경화면 파일 만들기는 `app.js`의 `android()`로 `astrae_<기기>_android.zip`을 만든다: `manifest.json`(로컬 툴 `make_new.compose`와 같은 모양) + 잠금화면 그림 PNG(`normal<n>_<id>.png`) + 문구 레이어(`text.png`, .tendies와 같은 흰 글자) + 홈 그림(`home_<id>.png`). 통계에는 종류 `android`로 센다.
 - 앱(`MainActivity`): 구성 파일 불러오기(파일 선택, 또는 zip을 이 앱으로 열기) → `files/composition/`에 풀고 검사한 뒤 바꿔 넣는다. 배경화면으로 지정 버튼은 시스템의 라이브 배경화면 화면을 연다.
-- 배경화면(`LensWallpaper`): 잠금화면은 `caml.js`의 `bounds()`·`lens()`와 같은 겹쳐 바뀌기(`RANGE`는 `make_tendies.py` 값, `SWEEP`은 사이트 `config.json`의 `sweep` 0.35를 옮겨 적었다), 그 위에 문구. 홈 화면은 홈 그림, 없으면 가운데 그림. 잠금 여부는 `KeyguardManager`, 기울기는 가속도계로 화면 가로축이 기운 각도를 90도 = 1로 본다(`FULL_TILT_DEG`, 실기기로 맞춰야 한다). 새 구성 파일을 불러오면 다음에 화면에 보일 때 다시 읽는다.
+- 배경화면(`LensWallpaper`): 잠금화면은 `caml.js`의 `bounds()`·`lens()`와 같은 겹쳐 바뀌기(`SWEEP`은 사이트 `config.json`의 `sweep` 0.5, `RANGE`는 `make_tendies.py`의 0.27을 사이트가 그림용 `lens_range`를 0.31에서 0.24로 줄인 만큼 줄인 0.21), 그 위에 문구. 홈 화면은 홈 그림, 없으면 가운데 그림. 잠금 여부는 `KeyguardManager`, 기울기는 가속도계로 화면 가로축이 기운 각도를 90도 = 1로 본다(`FULL_TILT_DEG`, 실기기로 맞춰야 한다). 새 구성 파일을 불러오면 다음에 화면에 보일 때 다시 읽는다.
 - 구성 파일이 없으면 APK 안의 `assets/<ipad|iphone>/`를 읽는다. 로컬 배경화면 툴(`wallpaper/android/`, 같은 Java 사본)이 이 방식으로 구성을 넣어 빌드한다.
 - 안 되는 것: 밀어 올리는 정도에 맞춘 컷인(Android가 알려 주지 않는다), 잠금화면 캐릭터, AOD. 삼성 등 일부 기기는 다른 앱의 라이브 배경화면을 잠금화면에 못 쓰게 한다.
 
