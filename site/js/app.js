@@ -254,16 +254,11 @@ function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right
   const F = filled(), n = F.length, ctx = V.ctx;
   if (!n) return isCh(cur()) ? (flat(V, C(cur()), true), cutin(V, C(cur()), CH_OPEN)) : still(V, cur());
   if (n === 1) return isCh(F[0].k) ? tilted(V, C(F[0].k), t * cfg.range) : still(V, F[0].k);    // a character: eyes closed at rest, tilting opens them, then the cut-in (done by cfg.range, the slider's end)
-  // same switch points as caml.js bounds() / lens(), so this is what the wallpaper file does: the next entry fades in
-  // through fine lines, then whole. The slider's two ends stand for the tilt that reaches the outermost picture.
+  // same switch points and span as caml.js bounds() / lens(), so this is what the wallpaper file does: the next entry
+  // fades in over the switch. The slider's two ends stand for the tilt that reaches the outermost picture.
   const wd = 2 / (2 * Math.max(...F.map(f => Math.abs(f.p)), 1) + 1), S = cfg.sweep * wd, B = F.slice(1).map((f, j) => (F[j].p + f.p) / 2 * wd);
-  const q = 3 * V.w / new Dev(target, model[target], cfg).W, clamp = v => Math.min(Math.max(v, 0), 1);
   still(V, F[0].k);
-  B.forEach((b, j) => {
-    const a1 = clamp((t - b + S / 2) / (S / 2)), a2 = clamp((t - b) / (S / 2)), k = F[j + 1].k;
-    if (a1 > 0 && a2 < 1) { ctx.save(); ctx.beginPath(); for (let x = 0; x < V.w; x += 2 * q) ctx.rect(x, 0, q, V.h); ctx.clip(); still(V, k, false, a1); ctx.restore(); }
-    if (a2 > 0) still(V, k, false, a2);
-  });
+  B.forEach((b, j) => { const a = Math.min(Math.max((t - b + S / 2) / S, 0), 1); if (a > 0) still(V, F[j + 1].k, false, a); });
 }
 // S = { playing, aodView, p: swipe / cut-in progress, tilt, grid, chrome, preview: on the screen, not an export }
 function paint(V, S) {

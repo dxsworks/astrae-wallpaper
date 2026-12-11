@@ -1,5 +1,5 @@
 // CAML writer and the composition -> one wallpaper document.
-// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, lens, assemble); the lock-screen switch is lenticular here.
+// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, lens, assemble); the lock-screen switch is a crossfade here.
 // Numbers are formatted the way Python does, so the same composition gives the same main.caml text.
 const COMMON = 'allowsEdgeAntialiasing="1" allowsGroupOpacity="1" contentsFormat="RGBA8" cornerCurve="circular"';
 
@@ -155,30 +155,15 @@ export function bounds(pos, cfg) {
   return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), cfg.sweep * wd];
 }
 
-// Mask of fine vertical lines (alpha only) across the whole screen: q pt on, q pt off, 4 px per pt
-export function lines(W, q, h = 8, px = 4) {
-  const w = pyRound(W * px), c = canvas(w, h), x = ctx2d(c);
-  x.fillStyle = '#000';
-  for (let i = 0; i < W; i += 2 * q) x.fillRect(i * px, 0, q * px, h);
-  return c;
-}
-
-// Lenticular: the leftmost entry as the base, every next one twice above it. Tilting into a switch first fades the
-// next picture in through fine lines (the two interlace like a lenticular card), then fades it in whole.
+// Crossfade: the leftmost entry as the base, every next one above it, fading in over the switch span with the tilt
 export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   const kids = [d.layer('Lens 0', W, H, W / 2, H / 2, { img: d.asset('lens_0.png', png(frames[0])) })];
-  if (frames.length === 1) return kids;
-  const stripes = d.asset('lens_lines.png', png(lines(W, 3)));
   const [bs, S] = bounds(pos, cfg), u = t => (t + 1) / 2;            // gyro values are set at tilt -1 and +1
   bs.forEach((b, j) => {
-    const nm = `Lens ${j + 1}`, img = d.asset(`lens_${j + 1}.png`, png(frames[j + 1]));
-    const mask = d.layer(`${nm} Lines Mask`, W, H, W / 2, H / 2, { img: stripes });
-    const mixed = d.layer(`${nm} Lines`, W, H, W / 2, H / 2, { opacity: 0, children: [d.layer(`${nm} Lines Picture`, W, H, W / 2, H / 2, { img })] })
-      .replace('<sublayers>', () => `<mask>${mask}</mask><sublayers>`);
-    d.gyro(`${nm} Lines`, 'x', 'opacity', ...ramp(u(b - S / 2), u(b)), 'Background');
-    d.gyro(nm, 'x', 'opacity', ...ramp(u(b), u(b + S / 2)), 'Background');
-    kids.push(mixed, d.layer(nm, W, H, W / 2, H / 2, { opacity: 0, img }));
+    const nm = `Lens ${j + 1}`;
+    d.gyro(nm, 'x', 'opacity', ...ramp(u(b - S / 2), u(b + S / 2)), 'Background');
+    kids.push(d.layer(nm, W, H, W / 2, H / 2, { opacity: 0, img: d.asset(`lens_${j + 1}.png`, png(frames[j + 1])) }));
   });
   return kids;
 }
