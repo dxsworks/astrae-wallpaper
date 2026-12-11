@@ -119,7 +119,7 @@ Apply는 누를 때마다 목록에 하나씩 쌓이니 한 번만 눌러요.
 | **Custom Wallpapers**가 회색이에요 | PosterBoard 칸에 값이 들어 있는지, 한 글자도 틀리지 않았는지 봐요. 위 "PosterBoard 값 넣기"를 다시 해요 |
 | Apply 했는데 원래 배경화면만 보여요 | 5번(PosterBoard 끄기)과 6번(**+** → 기기 이름 줄)을 해요 |
 | 기기 이름 줄에도 없어요 | Custom Wallpapers 오른쪽 위 **⋯** → **Reset Wallpapers** → PosterBoard 끄기 → 3번부터 다시 해요 |
-| 잠금화면을 길게 누르면 같은 배경화면이 여러 개예요 | 넣을 때마다 하나씩 쌓여요. 지울 배경화면에서 위로 쓸어 올리고 휴지통을 눌러요 |
+| **+** 화면의 기기 이름 줄에 같은 배경화면이 여러 개예요 | Apply할 때마다 쌓여요. Custom Wallpapers 오른쪽 위 **⋯** → **Reset Wallpapers** → PosterBoard 끄기 → 남길 카드만 다시 Apply해요 |
 | 새로 만든 파일로 바꾸고 싶어요 | 예전 카드를 길게 눌러 **Delete**하고 새 파일을 Import해요 |
 | 전에 Nugget이나 mond를 썼어요 | 그 도구에서 MobileGestalt 설정을 먼저 초기화해요 |
 
