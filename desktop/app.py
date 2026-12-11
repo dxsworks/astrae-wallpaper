@@ -3,7 +3,7 @@ a web page cannot do, talking to an iPhone/iPad over USB.
 
     python desktop/app.py            (or the packaged AstraeWallpaper.exe, see desktop/build.py)
 
-It opens the tool in the default browser. The page asks this program for the connected device (site/js/device.js):
+It opens the tool in a window of its own (pywebview). The page asks this program for the connected device (site/js/device.js):
   GET  /api/device        -> what is connected: model, iOS version -> which wallpaper file it needs, Developer Mode,
                              whether Erosion is installed, the container names Erosion's Settings ask for
                              (Erosion cannot always find them itself; installation_proxy simply reports them)
@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.environ.get('ASTRAE_SITE') or os.path.join(getattr(sys, '_MEIPASS', os.path.dirname(HERE)), 'site')
 APPS = {'posterboard': 'com.apple.PosterBoard', 'phone': 'com.apple.mobilephone'}
 UUID = re.compile('/Application/([0-9A-Fa-f-]{36})')
+PORT, TITLE = 47127, 'Astrae Oratio 배경화면 구성'
 
 
 async def connect():
@@ -134,18 +135,38 @@ class H(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-def main():
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False          # on Windows "reuse" lets a second copy take a port that is already in use
+
+
+def serve():
+    """Start serving in the background; returns the address. The port is fixed so that the layout the page saves
+    (localStorage belongs to one address) is still there the next time; if it is taken, any free one."""
     if not os.path.exists(os.path.join(SITE, 'index.html')):
         sys.exit(f'site 폴더를 찾지 못했어요: {SITE}')
-    srv = ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('ASTRAE_PORT') or 0)), H)
-    url = f'http://127.0.0.1:{srv.server_address[1]}/'
-    print(f'Astrae Oratio 배경화면 구성\n\n  {url}\n\n브라우저에 열렸어요. 이 창을 닫으면 프로그램이 꺼져요.', flush=True)
-    if not os.environ.get('ASTRAE_NO_BROWSER'):
-        threading.Timer(0.5, webbrowser.open, [url]).start()
     try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        srv = Server(('127.0.0.1', int(os.environ.get('ASTRAE_PORT') or PORT)), H)
+    except OSError:
+        srv = Server(('127.0.0.1', 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f'http://127.0.0.1:{srv.server_address[1]}/'
+
+
+def main():
+    url = serve()
+    if os.environ.get('ASTRAE_NO_WINDOW'):                   # the server alone, for checking it
+        print(url, flush=True)
+        return threading.Event().wait()
+    try:
+        import webview                                       # pywebview: on Windows the Edge WebView2 that ships with it
+    except ImportError:
+        webbrowser.open(url)                                 # run from source without pywebview: the default browser
+        print(url, '이 창을 닫으면 프로그램이 꺼져요.', flush=True)
+        return threading.Event().wait()
+    webview.settings['ALLOW_DOWNLOADS'] = True               # the wallpaper file and the PNG are downloads: a save dialog
+    webview.create_window(TITLE, url, width=1440, height=920, min_size=(1000, 640))
+    # not private: the page keeps the layout in localStorage, which a private window forgets
+    webview.start(private_mode=False, storage_path=os.path.join(os.environ.get('LOCALAPPDATA') or HERE, 'AstraeWallpaper'))
 
 
 if __name__ == '__main__':

@@ -40,7 +40,7 @@ tools/
 
 같은 사이트를 내 컴퓨터에서 띄우고, 웹 페이지가 못 하는 일 하나를 더한다: USB로 연결한 아이폰·아이패드와 이야기하기.
 
-- `desktop/app.py`: `site/`를 127.0.0.1에서 서빙하고 브라우저를 연다. `GET /api/device`는 연결된 기기의 기종·iOS 버전(어느 파일이 필요한지), 개발자 모드, Erosion 설치 여부, Erosion Settings에 넣는 저장소 값(PosterBoard·Phone)을 돌려준다. `POST /api/device/send`는 만든 `.tendies`를 기기의 Erosion 폴더에 넣는다.
+- `desktop/app.py`: `site/`를 127.0.0.1에서 서빙하고 자체 창(pywebview)에 띄운다. `GET /api/device`는 연결된 기기의 기종·iOS 버전(어느 파일이 필요한지), 개발자 모드, Erosion 설치 여부, Erosion Settings에 넣는 저장소 값(PosterBoard·Phone)을 돌려준다. `POST /api/device/send`는 만든 `.tendies`를 기기의 Erosion 폴더에 넣는다.
 - `site/js/device.js`: 위 주소가 있을 때만 화면에 기기 패널을 그린다. 공개 사이트에는 그 주소가 없어서 아무것도 안 보인다.
 - `desktop/build.py`: PyInstaller로 `desktop/dist/AstraeWallpaper/`(실행 파일 + 그림)와 그 zip을 만든다. 깨끗한 venv에서 돌린다(파일 머리말).
 
