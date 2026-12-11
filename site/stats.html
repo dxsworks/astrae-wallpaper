@@ -247,7 +247,7 @@ async function load() {
     if (!cfg) {
       cfg = await (await fetch('assets/config.json')).json();
       for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))      // moving pictures
-        cfg.arts.push({ id: v.id, label: '일러스트 ' + v.label, thumb: `assets/vt/${v.id}/thumb.jpg` });
+        cfg.arts.push({ id: v.id, label: '애니메이션 ' + v.label, thumb: `assets/vt/${v.id}/thumb.jpg` });
     }
     const r = await fetch('api/stats' + (days ? '?days=' + days : ''), { headers: { 'x-stats-key': localStorage.getItem(KEY) || '' } });
     if (r.status === 401) { locked(localStorage.getItem(KEY) ? '키가 맞지 않아요.' : ''); return; }

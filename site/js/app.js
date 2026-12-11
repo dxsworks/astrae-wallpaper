@@ -164,7 +164,7 @@ function marks() {
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
-  const how = !F.length ? '비어 있음' : own ? (AND() ? '캐릭터 · Android에서는 안 돼요' : '캐릭터 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
+  const how = !F.length ? '비어 있음' : own ? (AND() ? '영지선언 · Android에서는 안 돼요' : '영지선언 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 1) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 1)).join('') +
@@ -177,19 +177,19 @@ function marks() {
     const k = cur();
     if (L.includes(k)) return status('이미 잠금화면에 들어 있어요');
     if (isCh(k)) {       // a character goes to the centre and has the lock screen to itself
-      if (AND()) return status('Android 배경화면에는 캐릭터를 넣을 수 없어요. 그림만 넣어 주세요');
-      if (F.length) return status('캐릭터는 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
-      if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 캐릭터가 있어요. 먼저 빼 주세요');
+      if (AND()) return status('Android 배경화면에는 영지선언을 넣을 수 없어요. 그림만 넣어 주세요');
+      if (F.length) return status('영지선언은 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
+      if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 영지선언이 있어요. 먼저 빼 주세요');
       L[1] = k;
-    } else if (+b.dataset.add !== 1 && (artOf(k) || {}).vt) return status('일러스트는 잠금화면 가운데 칸과 홈 화면에만 넣을 수 있어요');
+    } else if (+b.dataset.add !== 1 && (artOf(k) || {}).vt) return status('애니메이션은 잠금화면 가운데 칸과 홈 화면에만 넣을 수 있어요');
     else L[+b.dataset.add] = k;
     status(''); changed();
   });
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const o = { aod, unlock, home }[b.dataset.role];
     if (!o[target] && o === home && isCh(cur())) return status('홈 화면에는 그림만 넣을 수 있어요');
-    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('일러스트는 밀어 올릴 때 칸에 넣을 수 없어요. 잠금화면 가운데 칸과 홈 화면에서 움직여요');
-    if (!o[target] && clash(cur(), false)) return status('잠금화면에 캐릭터가 있으면 다른 캐릭터는 넣을 수 없어요');
+    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('애니메이션은 밀어 올릴 때 칸에 넣을 수 없어요. 잠금화면 가운데 칸과 홈 화면에서 움직여요');
+    if (!o[target] && clash(cur(), false)) return status('잠금화면에 영지선언이 있으면 다른 영지선언은 넣을 수 없어요');
     o[target] = o[target] ? null : cur(); status(''); changed();
   });
   // which view controls apply to what is on screen
@@ -513,7 +513,7 @@ async function frames_(k, dev, withText) {
     if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); }
     const b = await new Promise(ok => pic.toBlob(ok, 'image/jpeg', 0.88));
     out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
-    if (i % 10 === 0) status(`만드는 중... 일러스트 ${i} / ${n}`);
+    if (i % 10 === 0) status(`만드는 중... 애니메이션 ${i} / ${n}`);
   }
   return { frames: out, dur: v.dur, first, rect };
 }

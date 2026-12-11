@@ -196,6 +196,9 @@ export function lens(d, dev, frames, pos, cfg) {
   // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
   // still of its first frame with the blurred fill sits behind)
   const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${j}`);
+  // the soft edge's thin windows show a moving picture's first frame: a loop in every window (17 per picture) was too
+  // much for an iPhone (2026-12-12); the edge is on screen only while the switch runs, the solid window keeps the loop
+  const still = (nm, j) => frames[j].frames ? [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(frames[j].first))) })] : pics(nm, j);
   const kids = pics('Lens 0', 0);
   if (frames.length === 1) return kids;
   const bw = SOFT * cfg.band * W;
@@ -207,7 +210,7 @@ export function lens(d, dev, frames, pos, cfg) {
     const nm = `Lens ${j + 1}`;
     const win = (tag, left, width, opacity = 1) => {                   // a clip window at `left` inside the holder; picture fixed on screen
       const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
-        children: pics(`${nm} ${tag} Picture`, j + 1) });
+        children: (tag === 'Solid' ? pics : still)(`${nm} ${tag} Picture`, j + 1) });
       d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
       return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, opacity, children: [inner] });
     };
