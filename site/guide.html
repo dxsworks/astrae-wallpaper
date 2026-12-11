@@ -125,6 +125,7 @@ fetch('INSTALL_GUIDE.md?t=' + Date.now()).then(r => { if (!r.ok) throw 0; return
   document.title = doc.querySelector('h1').textContent;
   document.getElementById('toc').innerHTML = [...doc.querySelectorAll('h2')].map(h =>
     `<a href="#${h.id}">${h.textContent.replace(/^\d+\.\s*/, '').split(' — ')[0].replace(/\s*\(.*\)$/, '')}</a>`).join('');
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }).catch(() => { document.getElementById('err').textContent = '가이드 파일(INSTALL_GUIDE.md)을 불러오지 못했어요.'; });
 </script>
 </body>

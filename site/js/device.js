@@ -1,5 +1,6 @@
 // The connected iPhone/iPad, when this page runs inside the desktop program (desktop/app.py serves /api/device).
-// On the public site that address does not exist, so nothing here shows up.
+// On the public site that address does not exist: there the dialog only lists the steps, with links to the
+// download pages (Impactor, Erosion) and the guide, since the page cannot see or do anything on the device.
 // Once the wallpaper file is made (app.js fires 'astrae:made') a dialog walks through getting it onto the device as a
 // checklist: what the program can see it ticks off by itself (device, iOS version -> which file, Erosion installed,
 // Developer Mode, the value in Erosion's Settings), what it can do it does on one click (fetching Impactor and
@@ -46,6 +47,11 @@ function getting() {
   return `<p>Impactor와 Erosion 파일을 받아요. ${HOW}</p><div class="dv-btns"><button class="primary" id="dvGet">Impactor·Erosion 받기</button></div>`;
 }
 
+const MOVE = `<ol><li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
+     <li>Erosion → Tweaks → Custom Wallpapers → Import .tendies로 파일 고르기</li>
+     <li>생긴 카드를 눌러 테두리 켜기 → Apply → Continue</li><li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
+     <li>잠금화면 길게 누르기 → + → 컬렉션에서 고르기</li></ol>`;
+
 function steps() {
   const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS';
   let h = step(true, `${esc(d.name || d.type)} · ${kind} ${esc(d.version)}`);
@@ -58,11 +64,7 @@ function steps() {
   h += step(d.hash_set, 'Erosion에 값 넣기 (처음 한 번)',
     `<p>Erosion → 톱니바퀴 → Container Hashes 칸에 붙여 넣어요. 메모나 메신저로 기기에 보내면 편해요.</p>` +
     copy('PosterBoard', d.posterboard) + copy('Phone', d.phone));
-  h += step(null, '배경화면 옮기고 적용하기',
-    `<ol><li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
-     <li>Erosion → Tweaks → Custom Wallpapers → Import .tendies로 파일 고르기</li>
-     <li>생긴 카드를 눌러 테두리 켜기 → Apply → Continue</li><li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
-     <li>잠금화면 길게 누르기 → + → 컬렉션에서 고르기</li></ol>`);
+  h += step(null, '배경화면 옮기고 적용하기', MOVE);
   return h;
 }
 
@@ -89,21 +91,42 @@ const CSS = `
   #dev ol { margin: 4px 0 0; padding-left: 18px; color: var(--fg-2); display: flex; flex-direction: column; gap: 3px; }
   #dev button, .dv-a { height: 28px; padding: 0 10px; font-size: 12px; } #dev button.primary { height: 32px; font-size: 13px; }
   .dv-a { display: inline-flex; align-items: center; background: var(--muted); border-radius: var(--r); color: var(--fg); text-decoration: none; } .dv-a:hover { background: var(--border); }
+  #dev ul > li.dv-more { color: var(--fg-2); } #dev ul > li.dv-more::before { content: ''; } #dev p code { font: 11px ui-monospace, Consolas, monospace; }
   .dv-btns { display: flex; gap: 8px; } #dev li .dv-btns { margin-top: 6px; }
   .dv-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dv-val span { color: var(--fg-2); flex: none; width: 76px; }
   .dv-val code { flex: 1; min-width: 0; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
 
+function mount(made) {
+  document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
+  document.body.insertAdjacentHTML('beforeend', '<dialog id="dvDlg"><section id="dev" aria-label="기기에 넣기"></section></dialog>');
+  $('dvDlg').onclick = e => { if (e.target === $('dvDlg')) $('dvDlg').close(); };      // a click on the backdrop
+  document.addEventListener('astrae:made', () => { made(); if (!$('dvDlg').open) $('dvDlg').showModal(); });
+}
+
+// the public site: the same steps for the iOS version the file was made for, with links instead of checks
+const link = (href, t) => `<a class="dv-a" href="${href}" target="_blank" rel="noopener">${t}</a>`;
+function web() {
+  const ios27 = $('ios').value === 'ios27';
+  const h = !ios27
+    ? step(null, 'Nugget으로 넣어요', `<p>적용 가이드 4장을 따라 하세요.</p><div class="dv-btns">${link('guide.html#s4', '가이드 4장 보기')}</div>`)
+    : step(null, 'Erosion 설치 (처음 한 번)',
+        `<p>윈도우 컴퓨터에서 두 파일을 받아요. Impactor는 <code>Impactor-windows-x86_64-portable.exe</code>, Erosion은 최신 <code>.ipa</code>예요. ${HOW}</p>
+         <div class="dv-btns">${link('https://github.com/khcrysalis/Impactor/releases/latest', 'Impactor 받기')}${link(EROSION, 'Erosion 받기')}</div>`) +
+      step(null, '개발자 모드 켜기', '<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>') +
+      step(null, '배경화면 옮기고 적용하기', MOVE) +
+      `<li class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</li>`;
+  $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><ul>${h}</ul>`;
+  $('dvClose').onclick = () => $('dvDlg').close();
+}
+
 async function check() {
   clearTimeout(timer);
   const j = await ask('api/device');
-  if (!j) return;                                             // the public site: no program behind the page
+  if (!j) { if (!$('dvDlg')) mount(web); return; }             // the public site: no program behind the page
   const first = !d;
   d = j;
   if (first) {
-    document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
-    document.body.insertAdjacentHTML('beforeend', '<dialog id="dvDlg"><section id="dev" aria-label="기기에 넣기"></section></dialog>');
-    $('dvDlg').onclick = e => { if (e.target === $('dvDlg')) $('dvDlg').close(); };      // a click on the backdrop
-    document.addEventListener('astrae:made', () => { if (!$('dvDlg').open) $('dvDlg').showModal(); check(); });
+    mount(check);
     if (d.state === 'ok' && d.file) $('ios').value = d.file;                              // pick the file this device needs
   }
   const need = d.state === 'ok' && d.file === 'ios27' && !d.erosion;      // Erosion is not on the device yet
