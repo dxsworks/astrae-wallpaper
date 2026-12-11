@@ -5,14 +5,15 @@ a web page cannot do, talking to an iPhone/iPad over USB.
 
 It opens the tool in the default browser. The page asks this program for the connected device (site/js/device.js):
   GET  /api/device        -> what is connected: model, iOS version -> which wallpaper file it needs, Developer Mode,
-                             whether Erosion is installed, and the container names Erosion's Settings ask for
+                             whether Erosion is installed, the container names Erosion's Settings ask for
                              (Erosion cannot always find them itself; installation_proxy simply reports them)
+                             and whether Erosion already has them. Shows the Developer Mode switch if it is off
   POST /api/device/send   -> body = a .tendies file, ?name=...: put it in Erosion's Documents folder on the device
                              (Erosion has file sharing on, so Files shows it under "On My iPad > Erosion")
   POST /api/made          -> the public site counts what was made here; a local copy counts nothing
 Signing/installing Erosion (Apple ID) and the taps inside Erosion stay with the user.
 """
-import asyncio, json, os, re, sys, threading, webbrowser
+import asyncio, json, os, plistlib, re, sys, threading, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -64,11 +65,35 @@ async def device():
         for key, bundle in APPS.items():
             m = UUID.search(str(found.get(bundle, {}).get('Container', '')))
             out[key] = m.group(1) if m else None
+        if out['devmode'] is False:          # the switch is hidden until a developer app was run once: show it
+            try:
+                from pymobiledevice3.services.amfi import AmfiService
+                await AmfiService(ld).reveal_developer_mode_option_in_ui()
+            except Exception:
+                pass
+        out['hash_set'] = await hash_set(ld, out['erosion'], out['posterboard'])
         return out
     except Exception as e:
         return dict(state='error', message=problem(e)[1])
     finally:
         await ld.close()
+
+
+async def hash_set(ld, erosion, value):
+    """Whether Erosion already has the PosterBoard value in its Settings (True/False), None = cannot tell.
+    Erosion keeps it in its preferences; a sideloaded (development-signed) app lets the computer read its container."""
+    if not (erosion and value):
+        return None
+    from pymobiledevice3.services.house_arrest import HouseArrestService
+    try:
+        afc = await HouseArrestService.create(ld, erosion)
+        try:
+            prefs = plistlib.loads(await afc.get_file_contents(f'Library/Preferences/{erosion}.plist'))
+        finally:
+            await afc.close()
+        return prefs.get('pbContainerHash') == value
+    except Exception:
+        return None
 
 
 async def send(name, data):

@@ -1,15 +1,14 @@
 // The connected iPhone/iPad, when this page runs inside the desktop program (desktop/app.py serves /api/device).
 // On the public site that address does not exist, so nothing here shows up.
-// It tells which wallpaper file the device needs, reads the two values Erosion's Settings ask for, and can put the
-// finished wallpaper into Erosion's folder on the device. Everything inside Erosion is still done by hand.
+// It walks through getting the wallpaper onto the device as a checklist: what the program can see it ticks off by
+// itself (device, iOS version -> which file, Erosion installed, Developer Mode, the value in Erosion's Settings),
+// what it can do it does on one click (download links, the values to paste, sending the wallpaper), and what only
+// a finger on the device can do it spells out.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const HOW = {
-  ios27: 'Erosion 앱으로 넣어요 (iOS 27 파일)',
-  ios26: 'Nugget으로 넣어요 (iOS 26 이하 파일)',
-  null: '27.3 이상은 움직이는 배경화면을 넣을 수 없어요. PNG 저장을 쓰세요',
-};
-let d = null, timer, sending = false, note = '';
+const IMPACTOR = 'https://github.com/khcrysalis/Impactor/releases/latest/download/Impactor-windows-x86_64-portable.exe';
+const EROSION = 'https://github.com/jailbreakdotparty/Erosion/releases/latest';
+let d = null, timer, sending = false, sent = '', open = true;
 
 async function ask() {
   try {
@@ -17,41 +16,65 @@ async function ask() {
     return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null;
   } catch (e) { return null; }
 }
+// the newest Erosion .ipa: its file name carries the version, so ask GitHub which one is current
+async function erosionIpa() {
+  try {
+    const j = await (await fetch('https://api.github.com/repos/jailbreakdotparty/Erosion/releases/latest')).json();
+    return (j.assets.find(a => a.name.endsWith('.ipa')) || {}).browser_download_url || EROSION;
+  } catch (e) { return EROSION; }
+}
 
-function row(label, value, cls = '') { return `<div class="dv-row"><span>${label}</span><b class="${cls}">${value}</b></div>`; }
-function value(label, v) {
-  return v ? `<div class="dv-row"><span>${label}</span><code>${esc(v)}</code><button data-copy="${esc(v)}">복사</button></div>` : row(label, '못 읽음', 'bad');
+// one step of the checklist: done = true (ticked), false (to do), null (the program cannot tell)
+function step(done, title, body = '') {
+  return `<li class="${done === true ? 'done' : done === false ? 'todo' : ''}"><b>${title}</b>${done === true ? '' : body}</li>`;
+}
+const copy = (label, v) => v ? `<div class="dv-val"><span>${label}</span><code>${esc(v)}</code><button data-copy="${esc(v)}">복사</button></div>` : '';
+
+function steps() {
+  const pad = d.target === 'ipad', kind = pad ? 'iPadOS' : 'iOS', where = pad ? '나의 iPad' : '나의 iPhone';
+  let h = step(true, `${esc(d.name || d.type)} · ${kind} ${esc(d.version)}`);
+  if (d.file === null) return h + step(false, '움직이는 배경화면을 넣을 수 없어요', '<p>27.3 이상은 방법이 없어요. PNG 저장으로 그림 한 장을 쓰세요.</p>');
+  if (d.file === 'ios26') return h + step(false, 'Nugget으로 넣어요', '<p>iOS 26 이하용 파일이 골라져 있어요. 배경화면 파일 만들기로 받은 뒤 적용 가이드 4장을 따라 하세요.</p>');
+  h += step(!!d.erosion, 'Erosion 설치',
+    `<p>Impactor와 Erosion을 받아요. Impactor를 열어 Apple ID로 로그인하고, 받은 .ipa를 창에 끌어다 놓아요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.</p>
+     <div class="dv-btns"><a class="dv-a" href="${IMPACTOR}">Impactor 받기</a><a class="dv-a" id="dvIpa" href="${EROSION}" target="_blank" rel="noopener">Erosion 받기</a></div>`);
+  h += step(d.devmode, '개발자 모드 켜기',
+    `<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 스위치는 보이게 해 뒀어요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>`);
+  if (!d.erosion) return h;
+  h += step(d.hash_set, 'Erosion에 값 넣기 (처음 한 번)',
+    `<p>Erosion → 톱니바퀴 → Container Hashes 칸에 붙여 넣어요. 메모나 메신저로 기기에 보내면 편해요.</p>` + copy('PosterBoard', d.posterboard) + copy('Phone', d.phone));
+  h += step(sent ? true : false, '배경화면을 기기로 보내기',
+    `<p>지금 구성을 파일로 만들어 기기의 Erosion 폴더에 넣어요.</p><div class="dv-btns"><button class="primary" id="dvSend" ${sending ? 'disabled' : ''}>${sending ? '보내는 중...' : '만들어서 보내기'}</button></div>`);
+  if (sent) h += `<li class="msg">${esc(sent)} <button id="dvMore">다시 보내기</button></li>`;
+  h += step(null, '기기에서 마무리',
+    `<ol><li>Erosion → Tweaks → Custom Wallpapers → Import .tendies → ${where} → Erosion에서 파일 고르기</li>
+     <li>생긴 카드를 눌러 테두리 켜기 → Apply → Continue</li><li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
+     <li>잠금화면 길게 누르기 → + → 컬렉션에서 고르기</li></ol>`);
+  return h;
 }
 
 function draw() {
   const el = $('dev');
-  if (d.state !== 'ok') { el.innerHTML = `<h3>기기 <button id="dvAgain">다시 확인</button></h3><p>${esc(d.message)}</p>`; }
-  else {
-    const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS', can = d.erosion && d.file === 'ios27';
-    el.innerHTML = `<h3>기기 <button id="dvAgain">다시 확인</button></h3>` +
-      row(esc(d.name || d.type), `${kind} ${esc(d.version)}`) +
-      `<p>${HOW[d.file]}</p>` +
-      (d.file === 'ios27'
-        ? row('개발자 모드', d.devmode == null ? '모름' : d.devmode ? '켜짐' : '꺼짐', d.devmode === false ? 'bad' : '') +
-          row('Erosion', d.erosion ? '설치됨' : '없음 · 가이드 3장', d.erosion ? '' : 'bad') +
-          `<p class="dv-sub">Erosion → Settings → Container Hashes에 넣는 값</p>` + value('PosterBoard', d.posterboard) + value('Phone', d.phone) +
-          `<button class="primary" id="dvSend" ${can && !sending ? '' : 'disabled'}>${sending ? '보내는 중...' : '배경화면을 기기로 보내기'}</button>`
-        : '') +
-      (note ? `<p class="dv-note">${esc(note)}</p>` : '');
-  }
+  el.innerHTML = `<h3><button id="dvFold" aria-expanded="${open}">기기에 넣기 ${open ? '▾' : '▸'}</button><button id="dvAgain">다시 확인</button></h3>` +
+    (open ? d.state !== 'ok' ? `<p>${esc(d.message)}</p>` : `<ul>${steps()}</ul>` : '');
+  $('dvFold').onclick = () => { open = !open; draw(); };
   $('dvAgain').onclick = () => check(true);
   el.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; });
+  if ($('dvIpa')) $('dvIpa').onclick = async e => { e.preventDefault(); location.href = await erosionIpa(); };
   if ($('dvSend')) $('dvSend').onclick = send;
+  if ($('dvMore')) $('dvMore').onclick = () => { sent = ''; draw(); };
 }
 
 async function send() {
-  sending = true; note = ''; draw();
+  sending = true; draw();
+  let said;
   try {
     const out = await window.astrae.build('ios27');
     const r = await fetch('api/device/send?name=' + encodeURIComponent(`astrae_${window.astrae.target()}.tendies`), { method: 'POST', body: out.blob });
-    note = (await r.json()).message;
-  } catch (e) { note = '실패: ' + e.message; }
+    const j = await r.json(); said = j.message; if (j.ok) sent = said;
+  } catch (e) { said = '실패: ' + e.message; }
   sending = false; draw();
+  if (!sent) alert(said);
 }
 
 async function check(byHand) {
@@ -62,18 +85,25 @@ async function check(byHand) {
   d = j;
   if (first) {
     document.head.insertAdjacentHTML('beforeend', `<style>
-      #dev { position: fixed; right: 16px; top: calc(var(--top, 120px) + 12px); z-index: 6; width: 320px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; font-size: 13px; box-shadow: 0 8px 24px #0008; display: flex; flex-direction: column; gap: 6px; }
-      #dev h3 { margin: 0; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
-      #dev p { margin: 0; color: var(--fg-2); } #dev .dv-sub { margin-top: 4px; font-size: 12px; } #dev .dv-note { color: var(--fg); }
-      #dev button { height: 28px; padding: 0 10px; font-size: 12px; } #dev button.primary { height: 34px; margin-top: 4px; font-size: 13px; }
-      .dv-row { display: flex; align-items: center; gap: 8px; } .dv-row span { color: var(--fg-2); flex: none; } .dv-row b { margin-left: auto; font-weight: 600; }
-      .dv-row b.bad { color: #FCA5A5; } .dv-row code { margin-left: auto; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #dev { position: fixed; right: 16px; top: calc(var(--top, 120px) + 12px); z-index: 6; width: 340px; max-height: calc(100vh - var(--top, 120px) - 110px); overflow: auto; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 14px 12px; font-size: 13px; box-shadow: 0 8px 24px #0008; }
+      #dev h3 { margin: 0; display: flex; justify-content: space-between; align-items: center; }
+      #dev h3 button { font-size: 13px; } #dvFold { background: none; padding: 0; font-weight: 600; }
+      #dev p { margin: 4px 0 0; color: var(--fg-2); } #dev ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+      #dev ul > li { padding-left: 22px; position: relative; } #dev ul > li::before { content: '○'; position: absolute; left: 0; color: var(--fg-2); }
+      #dev ul > li.done::before { content: '✓'; color: var(--accent); } #dev ul > li.done b { color: var(--fg-2); font-weight: 400; }
+      #dev ul > li.todo::before { content: '●'; color: #FBBF24; } #dev ul > li.msg::before { content: ''; } #dev ul > li.msg { color: var(--fg-2); }
+      #dev ol { margin: 4px 0 0; padding-left: 18px; color: var(--fg-2); display: flex; flex-direction: column; gap: 3px; }
+      #dev button, .dv-a { height: 28px; padding: 0 10px; font-size: 12px; } #dev button.primary { height: 32px; font-size: 13px; }
+      .dv-a { display: inline-flex; align-items: center; background: var(--muted); border-radius: var(--r); color: var(--fg); text-decoration: none; } .dv-a:hover { background: var(--border); }
+      .dv-btns { display: flex; gap: 8px; margin-top: 6px; }
+      .dv-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dv-val span { color: var(--fg-2); flex: none; width: 76px; }
+      .dv-val code { flex: 1; min-width: 0; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     </style>`);
-    document.body.insertAdjacentHTML('beforeend', '<section id="dev" aria-label="연결된 기기"></section>');
+    document.body.insertAdjacentHTML('beforeend', '<section id="dev" aria-label="기기에 넣기"></section>');
   }
   if (d.state === 'ok' && d.file && (byHand || was !== 'ok')) $('ios').value = d.file;      // pick the file this device needs
-  draw();
-  if (document.visibilityState === 'visible') timer = setTimeout(check, d.state === 'ok' ? 20000 : 4000);
+  if (!sending) draw();
+  if (document.visibilityState === 'visible') timer = setTimeout(check, d.state === 'ok' && d.erosion && d.devmode ? 20000 : 4000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 check();
