@@ -81,7 +81,7 @@
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
 const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['png', 'PNG 그림', '--s3']];
-const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['aod', '꺼진 화면'], ['png', 'PNG']];
+const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['home', '홈 화면'], ['aod', '꺼진 화면'], ['png', 'PNG']];
 const num = n => n.toLocaleString('ko-KR');
 const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const svg = (tag, attrs = {}, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
@@ -218,9 +218,10 @@ function combos(known) {
     else {
       slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === 2 ? ' mid' : '')));
       slots.append(el('span', { class: 'gap' }), el('span', { class: 'lb' }, '밀기'), pic(c.unlock));
+      if (c.home) slots.append(el('span', { class: 'lb' }, '홈'), pic(c.home));
       if (r.target === 'iphone') slots.append(el('span', { class: 'lb' }, 'AOD'), pic(c.aod));
     }
-    const names = c.png ? c.png : [...c.lock.filter(Boolean), c.unlock, c.aod].filter(Boolean);
+    const names = c.png ? c.png : [...c.lock.filter(Boolean), c.unlock, c.home, c.aod].filter(Boolean);
     slots.title = [...new Set(names.map(id => (known.get(id) || { name: id }).name))].join(', ');
     const td0 = el('td'); td0.append(slots);
     const td1 = el('td'), kinds = el('div', { class: 'kinds' });

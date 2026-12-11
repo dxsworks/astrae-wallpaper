@@ -179,7 +179,7 @@ def characters(tool, gyro, only):
             jdump(out, os.path.join(st.dir, f'{short}.json'))
         print('character', label, flush=True)
     shutil.rmtree(cache, ignore_errors=True)
-    return chars, dict(fade_in=MT.FADE_IN, strips=MT.STRIPS, ipad_s=E.IPAD_S, ipad_products=list(E.IPAD_PRODUCTS),
+    return chars, dict(fade_in=MT.FADE_IN, home_at=MT.HOME_AT, range=MT.RANGE, sweep=MT.SWEEP, band=MT.BAND, ipad_s=E.IPAD_S, ipad_products=list(E.IPAD_PRODUCTS),
                        phone=[B.W, B.H, B.PX], wp_dir=B.WP_DIR, ref_uuid=B.REF_UUID, contents=B.CONTENTS)
 
 
