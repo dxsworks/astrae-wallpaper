@@ -1,6 +1,6 @@
 // The screen: choose pictures / characters, place them, compose lock / swipe-up / home / AOD, preview, export.
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
-import { Dev, assemble, canvas, png, SOFT } from './caml.js';
+import { Dev, assemble, canvas, png, SOFT, VEIL, veil } from './caml.js';
 import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
 import * as vt from './vt.js';
@@ -333,6 +333,18 @@ function words(V, k) {
   V.ctx.putImageData(id, 0, 0);
 }
 function pic(V, k) { still(V, k); if (baked(k)) words(V, k); }      // a lock picture, with its text when it carries its own
+// the AOD veil (caml.js veil) for what V shows in the sleep state: how light it is behind the date and clock (the 75th
+// percentile of luminance over that box), brought down to DARK; a light enough picture gets none
+const DARK = 90;
+function veilOn(V) {
+  const pt = V.w / (size()[0] / 3), x0 = Math.round(70 * pt), y0 = Math.round(80 * pt);
+  const d = V.ctx.getImageData(x0, y0, V.w - 2 * x0, Math.round(135 * pt)).data, L = [];
+  for (let i = 0; i < d.length; i += 4 * 7) L.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+  L.sort((a, b) => a - b);
+  const a = Math.min(Math.max(1 - DARK / Math.max(L[Math.floor(L.length * 0.75)], 1), 0), 0.75);
+  if (a < 0.1) return 0;
+  V.ctx.drawImage(veil(a), 0, 0, V.w, VEIL * pt); return a;
+}
 function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right), as the wallpaper file does it
   const F = filled(), n = F.length, ctx = V.ctx;
   if (!n) return isCh(cur()) ? (flat(V, C(cur()), true), cutin(V, C(cur()), CH_OPEN)) : still(V, cur());
@@ -359,6 +371,7 @@ function paint(V, S) {
     const k = aod[target];
     if (k) { still(V, k, true); if (!isCh(k) && on(k)) words(V, k); }           // its own opaque picture (text baked into pictures)
     else { lockScreen(V, 0); if (fixedText()) words(V, null); }                          // none: the lock screen as it rests
+    S.veil = veilOn(V);
     if (S.preview) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, V.w, V.h); }
   } else if (S.playing) {
     lockScreen(V, S.tilt); if (fixedText()) words(V, null);                              // the text is one layer above the lock screen
@@ -518,6 +531,12 @@ async function frames_(k, dev, withText) {
   return { frames: out, dur: v.dur, first, rect };
 }
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
+async function aodVeil() {           // the veil's darkness for this composition's sleep state, or 0 (no AOD on iPad and Android)
+  if (!HAS_AOD()) return 0;
+  for (const k of [...filled().map(f => f.k), aod[target]]) if (k) await need(k);
+  const S = { playing: true, aodView: true, p: 0, tilt: 0, grid: false, chrome: false, preview: false };
+  paint(view(canvas(...size())), S); return S.veil;
+}
 async function build(variant = $('ios').value) {
   const F = filled();
   if (!F.length) throw new Error('잠금화면에 한 장은 넣어 주세요');
@@ -525,7 +544,7 @@ async function build(variant = $('ios').value) {
   tpl = tpl || await (await fetch('assets/template.json')).json();
   const made = await assemble({
     cfg, target, model: model[target], lock: F.map(f => ({ pos: f.p, k: f.k, text: baked(f.k) })), unlock: unlock[target], home: home[target], aod: aod[target],
-    text: fixedText(), aodText: !!aod[target] && on(aod[target]),
+    text: fixedText(), aodText: !!aod[target] && on(aod[target]), veil: await aodVeil(),
     picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
     animated: frames_,
     character: async id => { await need('ch:' + id); return C('ch:' + id); },

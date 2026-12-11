@@ -225,6 +225,18 @@ export function lens(d, dev, frames, pos, cfg) {
   });
   return kids;
 }
+// AOD veil: iOS draws the always-on clock white, so a light picture behind it buries it. In the sleep state only, the
+// top of the screen darkens from the edge down and fades back to the picture below the clock, like a sky at dusk
+// (2026-12-12). VEIL = its height in points from the top of an iPhone screen; a = darkness at the top.
+export const VEIL = 340;
+export function veil(a) {
+  const c = canvas(4, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  for (let i = 0; i <= 16; i++) {                          // a down to the clock's bottom (~45%), then a smooth fade to clear
+    const t = Math.min(Math.max((i / 16 - 0.45) / 0.55, 0), 1);
+    g.addColorStop(i / 16, `rgba(0,0,0,${(a * (1 - t * t * (3 - 2 * t))).toFixed(4)})`);
+  }
+  x.fillStyle = g; x.fillRect(0, 0, 4, 256); return c;
+}
 export const SOFT = 1.6, STEPS = 16;            // soft edge width = SOFT * cfg.band * screen width (tilt-drafts.html "부드러운 쓸기")
 
 const isCh = k => k.startsWith('ch:');
@@ -277,6 +289,10 @@ export async function assemble(src) {
   if (src.aod) {
     layers.push(d.layer('AOD', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('aod.png', png(await still(src.aod, true, src.aodText))) }));
     d.state('AOD', 'opacity', 0, 0, 1, 'Background');
+  }
+  if (src.veil) {                                                       // layer y runs up: the top of the screen is H
+    layers.push(d.layer('AOD Veil', W, VEIL, W / 2, H - VEIL / 2, { opacity: 0, img: d.asset('aod_veil.png', png(veil(src.veil))) }));
+    d.state('AOD Veil', 'opacity', 0, 0, 1, 'Background');
   }
   return { doc: d, dev, caml: d.caml(layers, [], W, H) };
 }
