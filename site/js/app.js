@@ -42,7 +42,7 @@ const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts
 
 // ---- the composition lives in this browser
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ target, model, rect: rects, lenticular: lens, unlock, aod, home, text, file: $('ios').value })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, model, rect: rects, lenticular: lens, unlock, aod, home, text, file: $('ios').value })); } catch (e) {}
 }
 // Android: a live wallpaper app (android/) that loads a composition file. Lock screen and home screen only: Android does
 // not tell a wallpaper how far the swipe up has gone, and draws its own always-on display.
@@ -56,7 +56,7 @@ function restore() {
   for (const t in cfg.models) {
     if (j.model && j.model[t] in cfg.models[t]) model[t] = j.model[t];
     if (j.text && typeof j.text[t] === 'boolean') text[t] = j.text[t];
-    for (const [id, r] of Object.entries((j.rect || {})[t] || {})) if (known(id) && Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) rects[t][id] = r;
+    for (const [id, r] of Object.entries((j.rect || {})[t] || {})) if (known(id) && Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) rects[t][id] = j.rv === 2 || isCh(id) ? r : r.map(v => v * (artOf(id).up || 1));   // saved before the pictures got bigger (hd_art.py)
     const L = ((j.lenticular || {})[t] || []).map(k => k && known(k) ? k : null);
     if (L.length === 5) lens[t] = L;
     for (const [o, v] of [[unlock, (j.unlock || {})[t]], [aod, (j.aod || {})[t]], [home, (j.home || {})[t]]]) o[t] = v && known(v) ? v : null;
