@@ -79,7 +79,8 @@ async function init() {
   for (const p of await mine.list()) cfg.arts.push(own(p));
   // moving pictures (vt.js): placed like pictures, loop in the preview and in the wallpaper file
   for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))
-    cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg` });
+    cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`,
+      fx: (cfg.arts.find(a => a.id === 'vt' + v.id.slice(-2)) || {}).fx });       // same focus as its still picture (vt16 for vt30016)
   restore();
   art = cfg.arts.find(here).id;
   arts();
