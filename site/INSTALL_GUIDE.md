@@ -114,23 +114,19 @@ Apply는 고를 수 있는 목록에 넣어 줄 뿐이에요. 누를 때마다 �
 
 방법 1. Settings → Container Hashes에서 오른쪽 상자를 **Extreme**으로 바꾸고 **Fetch**를 눌러요. **PosterBoard** 칸에 긴 값이 채워지면 끝이에요.
 
-방법 2. 칸이 그대로 비어 있으면 컴퓨터에서 값을 읽어 넣어요. 기기를 연결하고 잠금을 푼 뒤 PowerShell에서 차례로 실행해요.
+방법 2. 칸이 그대로 비어 있으면 컴퓨터에서 값을 읽어 넣어요. 기기를 USB로 연결하고 잠금을 푼 뒤, PowerShell에 아래 한 줄을 붙여 넣고 실행해요.
 
 ```powershell
-python -m pip install pymobiledevice3
+python -m pip install -q --disable-pip-version-check pymobiledevice3; 'PosterBoard','mobilephone' | % { @{PosterBoard='PosterBoard'; mobilephone='Phone'}[$_] + ': ' + (python -m pymobiledevice3 apps query com.apple.$_ | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value }
 ```
 
-```powershell
-python -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String '"Container"'
-```
-
-나온 줄 끝의 `/Application/` 뒤 36글자를 **PosterBoard** 칸에 그대로 넣어요(대문자와 `-`까지). 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.
+`PosterBoard:`와 `Phone:` 두 줄이 나와요. 값을 Erosion의 같은 이름 칸에 그대로 넣어요(대문자와 `-`까지). 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.
 
 | 증상 | 해결 |
 |---|---|
+| `python`을 찾을 수 없다고 나와요 | Python이 없어요. `winget install -e --id Python.Python.3.13`을 실행하고 PowerShell을 새로 연 뒤 다시 해요 |
 | `... is not on PATH` 경고가 나와요 | 무시해도 돼요 |
-| 둘째 줄이 아무것도 안 나와요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌러요 |
-| "one or more tweaks" 문구를 없애고 싶어요 | `com.apple.PosterBoard`를 `com.apple.mobilephone`으로 바꿔 읽은 값을 **Phone** 칸에 넣어요 |
+| 콜론 뒤가 비어 있어요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌렀는지 봐요. 케이블을 다시 꽂아요 |
 
 </details>
 
