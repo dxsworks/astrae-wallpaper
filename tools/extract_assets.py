@@ -136,6 +136,7 @@ def characters(tool, gyro, only):
     os.chdir(tool)                                            # make_new reads layout.json / arts.json from its folder
     import build as B, build_erin as E, build_all as A, sim_caml
     import make_tendies as MT
+    E.BARS_FROM, E.BARS_DONE = 0.22, 0.48   # site: the cut-in's black bars come down right after the eyes open and sooner (gyro-wallpaper: 0.30, 0.60)
 
     cache = readonly_flats(E, sim_caml)
 
