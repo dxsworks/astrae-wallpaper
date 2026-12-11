@@ -95,7 +95,7 @@ function marks() {
   document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
   const ms = cfg.models[target];
   $('model').hidden = Object.keys(ms).length < 2;
-  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[target] ? 'selected' : ''}>${v} · ${k.replace('x', '×')}</option>`).join('');
+  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[target] ? 'selected' : ''} title="${k.replace('x', '×')}">${v}</option>`).join('');
   $('charName').textContent = ch ? nameOf('ch:' + ch) : '';
   // composition
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
