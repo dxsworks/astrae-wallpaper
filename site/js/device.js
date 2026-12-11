@@ -95,6 +95,7 @@ const CSS = `
   .dv-web h4 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; } .dv-web ol { gap: 6px; padding-left: 20px; } .dv-web ol b { color: var(--fg); font-weight: 600; }
   .dv-web li .dv-a { height: 24px; margin-left: 6px; vertical-align: middle; } .dv-web small { display: block; margin-top: 2px; font-size: 11px; }
   .dv-web code { font: 11px ui-monospace, Consolas, monospace; } .dv-web .dv-more { margin-top: 10px; } .dv-web .dv-more .dv-a { margin-left: 6px; }
+  .dv-web .dv-tip { margin-top: 12px; padding: 10px 12px; background: var(--muted); border-radius: var(--r); } .dv-web .dv-tip b { color: var(--fg); font-weight: 600; }
   .dv-btns { display: flex; gap: 8px; } #dev li .dv-btns { margin-top: 6px; }
   .dv-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dv-val span { color: var(--fg-2); flex: none; width: 76px; }
   .dv-val code { flex: 1; min-width: 0; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
@@ -108,8 +109,10 @@ function mount(made) {
 
 // the public site: the same steps for the iOS version the file was made for, with links instead of checks
 const link = (href, t) => `<a class="dv-a" href="${href}" target="_blank" rel="noopener">${t}</a>`;
+// on an iPhone or iPad (iPadOS says Macintosh, but has a touch screen) the file is already where Erosion can open it
+const onDevice = () => /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function web() {
-  const ios27 = $('ios').value === 'ios27';
+  const ios27 = $('ios').value === 'ios27', here = onDevice();
   const body = !ios27
     ? `<p>iOS 26 이하는 Nugget으로 넣어요. ${link('guide.html#s4', '가이드 4장 보기')}</p>`
     : `<h4>처음 한 번</h4><ol>
@@ -122,11 +125,13 @@ function web() {
         <li>기기를 연결한 채 PowerShell에서 아래 한 줄 실행 → 나온 값을 Erosion → 톱니바퀴 → <b>PosterBoard</b> 칸에 넣기
           <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div></li></ol>
       <h4>배경화면 넣기</h4><ol>
-        <li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
+        <li>${here ? '방금 받은 파일은 <b>파일 앱 → 다운로드</b>에 있어요' : '방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)'}</li>
         <li>Erosion → Tweaks → Custom Wallpapers → <b>Import .tendies</b></li>
         <li>생긴 카드 눌러 선택 → <b>Apply</b> → <b>Continue</b></li>
         <li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
         <li>잠금화면 길게 누르기 → <b>+</b> → 기기 이름 줄(예: iPad Air)에서 고르기</li></ol>
+      ${here ? '' : `<p class="dv-tip"><b>다음부터는 휴대폰에서 바로 만들어도 돼요.</b> 기기의 Safari에서 이 사이트(<code>${esc(location.host)}</code>)를 열고 만들면
+        파일이 파일 앱에 저장돼서, 옮기지 않고 Erosion에서 바로 불러올 수 있어요. 처음 한 번 과정만 컴퓨터가 필요해요.</p>`}
       <p class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</p>`;
   $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><div class="dv-web">${body}</div>`;
   $('dvClose').onclick = () => $('dvDlg').close();
