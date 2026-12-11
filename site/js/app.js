@@ -285,31 +285,34 @@ function draw() {
 
 // What the real screen adds, for the preview only (never in the exported pictures): rounded screen corners,
 // Dynamic Island (notch on the 12-14), lock-screen date/clock, flashlight/camera buttons, home indicator.
-// Sizes are in points (px / 3 on iPhone, px / 2 on iPad), from the 393x852pt iPhone 15 Pro lock screen; approximate.
+// Sizes are in points (px / 3 on iPhone, px / 2 on iPad), from the 393x852pt iPhone 15 Pro lock screen and an
+// iPad Air 11 (iPadOS 27) lock screen; approximate. iPads with a home button (OLD) have square corners and no bar.
+const OLD = [2224, 2160, 2048];
 function device(V, S) {
-  const [W] = size(), phone = target === 'iphone', k = phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
+  const [W] = size(), phone = target === 'iphone', old = !phone && OLD.includes(W), k = phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
   const box = (x, y, bw, bh, r) => { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, r); ctx.fill(); };
-  if (phone) {
-    const lock = !S.playing || S.aodView ? 1 : unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : home[target] ? 1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
-    if (lock > 0) {
-      const now = new Date();
-      ctx.globalAlpha = lock * (S.playing && S.aodView ? 0.6 : 0.95); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `600 ${22 * pt}px system-ui, sans-serif`;
-      ctx.fillText(now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }), cx, 100 * pt);
-      ctx.font = `600 ${96 * pt}px system-ui, sans-serif`;
-      ctx.fillText(now.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: false }), cx, 170 * pt);
-      if (!(S.playing && S.aodView)) {
-        ctx.globalAlpha = lock * 0.5; ctx.fillStyle = '#1c1c1e';
-        for (const x of [71 * pt, w - 71 * pt]) { ctx.beginPath(); ctx.arc(x, h - 71 * pt, 25 * pt, 0, Math.PI * 2); ctx.fill(); }
-      }
-      ctx.globalAlpha = 1;
+  const lock = !S.playing || S.aodView ? 1 : unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : home[target] ? 1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
+  if (lock > 0) {
+    const now = new Date(), T = phone ? { d: 22, dy: 100, t: 96, ty: 170 } : { d: 24, dy: 78, t: 126, ty: 152 };
+    ctx.globalAlpha = lock * (S.playing && S.aodView ? 0.6 : 0.95); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `600 ${T.d * pt}px system-ui, sans-serif`;
+    const md = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }), wd = now.toLocaleDateString('ko-KR', { weekday: phone ? 'long' : 'short' });
+    ctx.fillText(phone ? `${md} ${wd}` : `${md} (${wd})`, cx, T.dy * pt);
+    ctx.font = `600 ${T.t * pt}px system-ui, sans-serif`;
+    ctx.fillText(now.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: false }), cx, T.ty * pt);
+    if (phone && !(S.playing && S.aodView)) {
+      ctx.globalAlpha = lock * 0.5; ctx.fillStyle = '#1c1c1e';
+      for (const x of [71 * pt, w - 71 * pt]) { ctx.beginPath(); ctx.arc(x, h - 71 * pt, 25 * pt, 0, Math.PI * 2); ctx.fill(); }
     }
+    ctx.globalAlpha = 1;
+  }
+  if (phone) {
     ctx.fillStyle = '#000';
     if (W === 1170) box(cx - 81 * pt, -20 * pt, 162 * pt, 53 * pt, 20 * pt);      // notch
     else box(cx - 63 * pt, 11 * pt, 126 * pt, 37 * pt, 18.5 * pt);                 // Dynamic Island
   }
-  ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; box(cx - 70 * pt * (phone ? 1 : 2), h - 13 * pt, 140 * pt * (phone ? 1 : 2), 5 * pt, 2.5 * pt); ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (phone ? 55 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
+  if (!old) { ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; box(cx - 70 * pt * (phone ? 1 : 2), h - 13 * pt, 140 * pt * (phone ? 1 : 2), 5 * pt, 2.5 * pt); ctx.globalAlpha = 1; }
+  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (phone ? 55 : old ? 0 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---- moving the picture (only while a picture is on screen)
