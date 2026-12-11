@@ -95,7 +95,6 @@
 <header class="topbar" id="topbar">
   <div class="roles" id="roles"></div>
   <div class="acts">
-    <label class="switch" title="제목(Astrae Oratio), 세로 문구, 라이선스를 잠금화면에 얹어요"><input type="checkbox" id="textOn">제목·문구 넣기</label>
     <div class="row"><a class="guide" id="guide" href="guide.html">적용 가이드</a><select id="ios" aria-label="배경화면 파일을 쓸 기기 버전" title="배경화면 파일을 쓸 iOS 버전, 또는 Android"><option value="ios27">iOS 27.0 ~ 27.2.1</option><option value="ios26">iOS 17 ~ 26.7</option><option value="android">Android</option></select>
       <button class="primary" id="tendies" title="잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요">배경화면 파일 만들기</button></div>
   </div>
@@ -130,6 +129,7 @@
     <label id="zoomBox" title="드래그: 이동 · 휠이나 두 손가락: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
     <button id="reset">처음 위치</button>
     <button id="grid">격자</button>
+    <label id="textBox" class="switch" title="이 그림에 제목(Astrae Oratio), 세로 문구, 라이선스를 얹어요. 그림마다 따로 정해요"><input type="checkbox" id="textOn">제목·문구</label>
     <label id="tiltBox" title="그림 위에서 마우스를 좌우로 움직여도 돼요">기울이기 <input type="range" id="tilt" min="-1" max="1" step="0.005" value="0"></label>
     <label id="swipeBox"><span id="swipeLabel">컷인</span> <input type="range" id="swipe" min="0" max="1" step="0.005" value="0"><output id="sv"></output></label>
     <button id="aodView">꺼진 화면</button>

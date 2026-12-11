@@ -233,7 +233,8 @@ const isCh = k => k.startsWith('ch:');
 //   unlock  swiping up fades the unlock entry in over the first fade_in of the swipe; a character plays its cut-in
 //   home    optional picture for the home screen: comes in over the last stretch of the swipe (home_at .. 1)
 //   aod     always-on display: one opaque picture shown only in the sleep state
-// src: { cfg, target, model, lock: [{ pos, k }], unlock, home, aod, text,
+// src: { cfg, target, model, lock: [{ pos, k, text: bake the text into this picture }], unlock, home, aod,
+//        text: one fixed text layer above the lock screen, aodText: bake the text into the aod picture,
 //        picture(key, withText) -> canvas at the model's size, character(id) -> { j, image(file) }, textPng() -> bytes }
 export async function assemble(src) {
   const { cfg } = src, dev = new Dev(src.target, src.model, cfg), { W, H } = dev, d = new Doc();
@@ -254,7 +255,7 @@ export async function assemble(src) {
     layers = layers.concat(d.splice(C.j.tilt, charBytes(C, C.j.tilt)));
   } else {
     const frames = [];
-    for (const e of lock) frames.push((src.animated && await src.animated(e.k, dev)) || await still(e.k));
+    for (const e of lock) frames.push((src.animated && await src.animated(e.k, dev, e.text)) || await still(e.k, false, e.text));
     layers = layers.concat(lens(d, dev, frames, lock.map(e => e.pos), cfg));
   }
   if (src.text) layers.push(dev.bandLayer(d, 'Text', d.asset('text.png', src.textPng)));
@@ -273,7 +274,7 @@ export async function assemble(src) {
     d.state('Home Picture', 'opacity', lo, hi, lo, 'Background');
   }
   if (src.aod) {
-    layers.push(d.layer('AOD', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('aod.png', png(await still(src.aod, true, true))) }));
+    layers.push(d.layer('AOD', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('aod.png', png(await still(src.aod, true, src.aodText))) }));
     d.state('AOD', 'opacity', 0, 0, 1, 'Background');
   }
   return { doc: d, dev, caml: d.caml(layers, [], W, H) };
