@@ -189,7 +189,8 @@ function entry(d, dev, nm, f, prefix) {
 
 // Soft sweep: the leftmost entry as the base; every next one comes in from the right edge behind a soft edge (clear ->
 // solid over bw) while the tilt goes over the switch span. A window carries it: the window moves with the tilt, the
-// picture inside moves back by as much, so it stays put on screen (make_tendies.py's striped sweep, a gradient for the stripes).
+// picture inside moves back by as much, so it stays put on screen (make_tendies.py's striped sweep). The soft edge is
+// STEPS thin windows of rising opacity: a layer mask (an alpha gradient) showed a hard edge on an iPhone (2026-12-12).
 export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
@@ -197,34 +198,31 @@ export function lens(d, dev, frames, pos, cfg) {
   const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${j}`);
   const kids = pics('Lens 0', 0);
   if (frames.length === 1) return kids;
-  const bw = SOFT * cfg.band * W, edge = d.asset('lens_edge.png', png(softEdge()));
+  const bw = SOFT * cfg.band * W;
   const [bs, S] = bounds(pos, cfg), m = (W + bw) / S;                // window speed, pt per unit tilt
   bs.forEach((b, j) => {
     const t1 = b - S / 2;                                              // the edge enters at the right side at this tilt
     const x0 = W + m * t1;                                             // left side of the window at tilt 0
     const ws = m * (1 - t1);                                           // solid part: still covers the canvas at tilt +1
     const nm = `Lens ${j + 1}`;
-    const win = (tag, left, width) => {                                // a clip window at `left` inside the holder; picture fixed on screen
+    const win = (tag, left, width, opacity = 1) => {                   // a clip window at `left` inside the holder; picture fixed on screen
       const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
         children: pics(`${nm} ${tag} Picture`, j + 1) });
       d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
-      return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, children: [inner] });
+      return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, opacity, children: [inner] });
     };
-    const mask = d.layer(`${nm} Edge`, bw, H, bw / 2, H / 2, { img: edge });          // a layer's mask sits in its own element
-    const soft = win('Soft', 0, bw).replace('<sublayers>', () => `<mask>${mask}</mask><sublayers>`);
+    // window i runs from step i to the solid part, so neighbours never share an edge (no hairline gaps); stacked, they
+    // cover (i + 0.5) / STEPS of step i: c = 1 - (1 - a0)(1 - a1)..(1 - ai)
+    const sw = bw / STEPS, c = i => (i + 0.5) / STEPS;
+    const soft = Array.from({ length: STEPS }, (_, i) => win(`Soft ${i}`, i * sw, bw - i * sw, i ? 1 - (1 - c(i)) / (1 - c(i - 1)) : c(0)));
     const outer = d.layer(`${nm} Out`, bw + ws, H, x0 + (bw + ws) / 2, H / 2, { kind: 'CATransformLayer',
-      children: [soft, win('Solid', bw, ws)] });
+      children: [...soft, win('Solid', bw, ws)] });
     d.gyro(`${nm} Out`, 'x', 'transform.translation.x', m, -m, 'Background');
     kids.push(outer);
   });
   return kids;
 }
-export const SOFT = 1.6;            // soft edge width = SOFT * cfg.band * screen width (tilt-drafts.html "부드러운 쓸기")
-function softEdge() {               // alpha 0 -> 1 left to right, stretched over the edge
-  const c = canvas(256, 4), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 256, 4);
-  return c;
-}
+export const SOFT = 1.6, STEPS = 16;            // soft edge width = SOFT * cfg.band * screen width (tilt-drafts.html "부드러운 쓸기")
 
 const isCh = k => k.startsWith('ch:');
 
