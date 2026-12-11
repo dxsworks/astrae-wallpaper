@@ -1,5 +1,5 @@
 // POST /api/made  { kind, target, model, roles: { lock: [id...], unlock: [id], aod: [id], home: [id], png: [id] }, combo }
-//   combo, a wallpaper file: { lock: [5 slots, id or null, left tilt .. right tilt], unlock: id|null, aod: id|null, home?: id, text: bool }
+//   combo, a wallpaper file: { lock: [3 slots (5 before 2026-12-11), id or null, left tilt .. right tilt], unlock: id|null, aod: id|null, home?: id, text: bool }
 //   (home only when used, so compositions without it keep the shape they were counted under before)
 //   combo, a PNG:            { png: [id...], text: bool }
 // The page sends this after an export. Ids are checked for shape only; the dashboard ignores ids it does not know.
@@ -12,7 +12,7 @@ const id = v => typeof v === 'string' && ID.test(v), slot = v => v === null || i
 function canonical(kind, c) {                  // the composition re-written in one fixed shape, or null if it is not one
   if (!c || typeof c !== 'object' || typeof c.text !== 'boolean') return null;
   if (kind === 'png') return Array.isArray(c.png) && c.png.length >= 1 && c.png.length <= 5 && c.png.every(id) ? JSON.stringify({ png: c.png, text: c.text }) : null;
-  const ok = Array.isArray(c.lock) && c.lock.length === 5 && c.lock.every(slot) && c.lock.some(Boolean) && slot(c.unlock ?? null) && slot(c.aod ?? null) && slot(c.home ?? null);
+  const ok = Array.isArray(c.lock) && (c.lock.length === 3 || c.lock.length === 5) && c.lock.every(slot) && c.lock.some(Boolean) && slot(c.unlock ?? null) && slot(c.aod ?? null) && slot(c.home ?? null);
   return ok ? JSON.stringify({ lock: c.lock, unlock: c.unlock ?? null, aod: c.aod ?? null, ...(c.home ? { home: c.home } : {}), text: c.text }) : null;
 }
 

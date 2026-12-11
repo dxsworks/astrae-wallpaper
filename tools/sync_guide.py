@@ -32,6 +32,7 @@ SWAPS = [                                           # (pattern, replacement): pl
     (r'이 툴의 `ios27` 파일이', '원본 툴의 iOS 27용 파일(이 사이트가 만드는 파일과 구조가 같아요)이'),   # tested before this site
     (r' → 5장 \|', ' |'), (r' 안 되면 5장을 써요', ''), (r' \*\*미리보기\*\*로 움직임을 확인할 수 있어요\.', ''),   # no PNG / preview button here
     (r'미리보기와 같게', '툴 화면과 같게'),
+    (r'\*\*잠금화면\*\* 5칸', '**잠금화면** 3칸'),                  # the site has three lock slots, the local tool five
     (r'`ios27`', 'iOS 27용'), (r'`ios26`', 'iOS 26 이하용'),      # the two output folders / files
 ]
 SITE_OWN = {'tool.jpg', 'export.png'}               # pictures of this site's screen, kept in site/guide/

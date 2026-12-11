@@ -11,9 +11,10 @@ const CLOSE = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 1
 let cfg, tpl, target = 'iphone', art, ch = null, grid = false, playing = false, aodView = false, chrome = true, busy = false;
 // everything below is per device. A "key" is a picture id, or 'ch:<id>' for a character.
 let model = {}, rects = { ipad: {}, iphone: {} };            // rects[target][art] = [x, y, w, h] in source px (only pictures you moved)
-// lock screen: five positions, [2] = centre (seen holding the phone still), [0..1] = tilted left, [3..4] = tilted right; null = empty.
+// lock screen: three positions, [1] = centre (seen holding the phone still), [0] = tilted left, [2] = tilted right; null = empty.
+// (Five felt greedy on an iPhone: iOS eases the tilt back to centre when you hold still, so the ends were hard to keep.)
 // One picture = fixed, several = they change with the tilt. A character takes the centre and stands alone.
-const lens = { ipad: Array(5).fill(null), iphone: Array(5).fill(null) };
+const lens = { ipad: Array(3).fill(null), iphone: Array(3).fill(null) };
 const unlock = { ipad: null, iphone: null };                  // key shown while swiping up, or null = not used
 const aod = { ipad: null, iphone: null };                     // key for the always-on display, or null = same as the lock screen
 const home = { ipad: null, iphone: null };                    // picture for the home screen (comes in at the end of the swipe), or null
@@ -29,7 +30,7 @@ const nameOf = k => !k ? '' : isCh(k) ? (cfg.chars.find(c => c.id === k.slice(3)
 const thumbOf = k => isCh(k) ? `assets/thumb/ch_${k.slice(3)}.jpg` : `assets/thumb/${k}.jpg`;
 const chOf = k => isCh(k) ? k.slice(3) : null;
 const C = k => chars.get(target + chOf(k)).data;              // a loaded character on this device
-const filled = () => lens[target].map((k, i) => k && { k, p: i - 2 }).filter(Boolean);       // p = position, -2 .. +2
+const filled = () => lens[target].map((k, i) => k && { k, p: i - 1 }).filter(Boolean);       // p = position, -1 .. +1
 const resting = () => filled().sort((a, b) => Math.abs(a.p) - Math.abs(b.p))[0];             // the entry seen at rest
 // Once a character is on the lock screen the whole wallpaper belongs to that character: no other one anywhere.
 function clash(k, toNormal) {
@@ -58,7 +59,8 @@ function restore() {
     if (j.text && typeof j.text[t] === 'boolean') text[t] = j.text[t];
     for (const [id, r] of Object.entries((j.rect || {})[t] || {})) if (known(id) && Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) rects[t][id] = j.rv === 2 || isCh(id) ? r : r.map(v => v * (artOf(id).up || 1));   // saved before the pictures got bigger (hd_art.py)
     const L = ((j.lenticular || {})[t] || []).map(k => k && known(k) ? k : null);
-    if (L.length === 5) lens[t] = L;
+    if (L.length === 3) lens[t] = L;
+    else if (L.length === 5) lens[t] = [L[1] || L[0], L[2], L[3] || L[4]];     // saved with five slots: the inner picture of each side, else the outer
     for (const [o, v] of [[unlock, (j.unlock || {})[t]], [aod, (j.aod || {})[t]], [home, (j.home || {})[t]]]) o[t] = v && known(v) ? v : null;
     if (isCh(home[t])) home[t] = null;
     aod.ipad = null;
@@ -108,7 +110,7 @@ function marks() {
   const how = !F.length ? '비어 있음' : own ? (AND() ? '캐릭터 · Android에서는 안 돼요' : '캐릭터 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
-    L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 2) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 2)).join('') +
+    L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 1) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 1)).join('') +
     `</div></div>` +
     (AND() ? '' : `<div><div class="rl">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>`) +
     `<div><div class="rl">홈 화면${home[target] ? '' : `<span>${AND() ? '잠금화면 가운데 그림' : unlock[target] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : AND() ? '비워 두면 잠금화면 가운데 그림이 홈 화면에 나와요' : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[target], 'data-role="home"')}</div></div>` +
@@ -121,7 +123,7 @@ function marks() {
       if (AND()) return status('Android 배경화면에는 캐릭터를 넣을 수 없어요. 그림만 넣어 주세요');
       if (F.length) return status('캐릭터는 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
       if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 캐릭터가 있어요. 먼저 빼 주세요');
-      L[2] = k;
+      L[1] = k;
     } else L[+b.dataset.add] = k;
     status(''); changed();
   });

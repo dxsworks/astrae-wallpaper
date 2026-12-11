@@ -216,7 +216,7 @@ function combos(known) {
     const c = r.c, tr = el('tr'), slots = el('div', { class: 'slots' });
     if (c.png) { slots.append(el('span', { class: 'lb' }, 'PNG')); c.png.forEach(id => slots.append(pic(id))); }
     else {
-      slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === 2 ? ' mid' : '')));
+      slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === (c.lock.length >> 1) ? ' mid' : '')));
       slots.append(el('span', { class: 'gap' }), el('span', { class: 'lb' }, '밀기'), pic(c.unlock));
       if (c.home) slots.append(el('span', { class: 'lb' }, '홈'), pic(c.home));
       if (r.target === 'iphone') slots.append(el('span', { class: 'lb' }, 'AOD'), pic(c.aod));
