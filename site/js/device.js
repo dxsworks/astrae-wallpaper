@@ -34,7 +34,7 @@ const copy = (label, v) => v ? `<div class="dv-val"><span>${label}</span><code>$
 
 // installing Erosion: one button and the program fetches Impactor and Erosion's .ipa (api/tools) into the Downloads
 // folder; the links are the way out when that fails
-const HOW = 'Impactor를 열고 Erosion .ipa를 창에 끌어다 놓은 뒤, 뜨는 창에서 Apple ID로 로그인해요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.';
+const HOW = 'Impactor를 열고 Erosion .ipa를 창에 끌어다 놓은 뒤, Install을 누르고 뜨는 창에서 Apple ID로 로그인해요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.';
 function getting() {
   const t = tools ? [tools.impactor, tools.erosion] : [], pct = x => x.size ? Math.round(100 * (x.done || 0) / x.size) + '%' : '준비 중';
   if (t.some(x => x.state === 'error'))
@@ -116,7 +116,7 @@ function web() {
         <li>컴퓨터에 두 파일 받기 ${link('https://github.com/khcrysalis/Impactor/releases/latest', 'Impactor 받기')}${link(EROSION, 'Erosion 받기')}
           <small>Impactor는 <code>windows-x86_64-portable.exe</code>, Erosion은 최신 <code>.ipa</code></small></li>
         <li>기기를 USB로 컴퓨터에 연결 → 기기에서 <b>이 컴퓨터 신뢰</b></li>
-        <li>Impactor를 열고 .ipa를 창에 끌어다 놓기 → Apple ID 로그인</li>
+        <li>Impactor를 열고 .ipa를 창에 끌어다 놓기 → <b>Install</b> → Apple ID 로그인</li>
         <li>기기 설정 → 일반 → VPN 및 기기 관리 → <b>신뢰</b></li>
         <li>설정 → 개인정보 보호 및 보안 → <b>개발자 모드</b> 켜기 → 재시작 뒤 <b>켜기</b></li></ol>
       <h4>배경화면 넣기</h4><ol>
