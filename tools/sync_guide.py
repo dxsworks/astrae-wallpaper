@@ -57,7 +57,6 @@ def adapt(g):
     g = edit(g, 2, r'^<details><summary>툴에서 막힐 때</summary>.*?^</details>\n', STUCK)
     a, b = section(g, 5); g = g[:a] + g[b:]                      # one picture (PNG): this site has no PNG export
     g = g.replace('\n## 6. ', '\n## 5. ')
-    g = re.sub(r'\n<details><summary>확인된 것과 아직 모르는 것</summary>.*?</details>\n', '', g, flags=re.S)   # the tool's own test notes
     for pat, rep in SWAPS: g = re.sub(pat, rep, g, flags=re.M)
     return g
 
