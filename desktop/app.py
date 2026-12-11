@@ -8,12 +8,13 @@ It opens the tool in the default browser. The page asks this program for the con
                              whether Erosion is installed, the container names Erosion's Settings ask for
                              (Erosion cannot always find them itself; installation_proxy simply reports them)
                              and whether Erosion already has them. Shows the Developer Mode switch if it is off
-  POST /api/device/send   -> body = a .tendies file, ?name=...: put it in Erosion's Documents folder on the device
-                             (Erosion has file sharing on, so Files shows it under "On My iPad > Erosion")
+  POST /api/device/install -> body = a .tendies file, ?name=...: import it into Erosion from here, switched on, and
+                             fill in Erosion's container names (a sideloaded app is development-signed, so the
+                             computer may read and write its container). Left on the device: Apply in Erosion
   POST /api/made          -> the public site counts what was made here; a local copy counts nothing
 Signing/installing Erosion (Apple ID) and the taps inside Erosion stay with the user.
 """
-import asyncio, json, os, plistlib, re, sys, threading, webbrowser
+import asyncio, io, json, os, plistlib, random, re, sys, threading, uuid, webbrowser, zipfile
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -96,9 +97,24 @@ async def hash_set(ld, erosion, value):
         return None
 
 
-async def send(name, data):
+IDS = {'com.apple.posterkit.provider.contents.userInfo': 'wallpaperRepresentingIdentifier', 'Wallpaper.plist': 'identifier'}
+
+
+async def install(name, data):
+    """Do what Erosion's own "Import .tendies" does (its PBHandler.makeObjectFromTendies), from here: unpack the
+    descriptors into Erosion's Documents/PosterBoard/Wallpapers/ImportedTendies_<name>_<uuid>/<new uuid>/, give them
+    a fresh wallpaper id, and list the wallpaper in Erosion's preferences (tendiesArray) already switched on.
+    The same write fills in the container names Erosion's Settings ask for. An earlier import of the same name is
+    replaced. What is left on the device: open Erosion > Custom Wallpapers, Apply."""
     from pymobiledevice3.services.house_arrest import HouseArrestService
     from pymobiledevice3.services.installation_proxy import InstallationProxyService
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        files = [n for n in z.namelist() if n.startswith('descriptors/') and n.count('/') >= 2 and not n.endswith('/')]
+        descr = sorted({n.split('/')[1] for n in files})
+        assert descr
+    except Exception:
+        return dict(ok=False, message='배경화면 파일을 읽지 못했어요.')
     try:
         ld = await connect()
     except Exception as e:
@@ -106,17 +122,58 @@ async def send(name, data):
     try:
         async with InstallationProxyService(ld) as ip:
             erosion = erosion_of(await ip.get_apps(application_type='User'))
+            found = await ip.get_apps(bundle_identifiers=list(APPS.values()))
         if not erosion:
-            return dict(ok=False, message='기기에 Erosion이 없어요. 가이드 3장대로 먼저 설치해 주세요.')
-        afc = await HouseArrestService.create(ld, erosion, documents_only=True)
+            return dict(ok=False, message='기기에 Erosion이 없어요. 먼저 설치해 주세요.')
+        hashes = {k: UUID.search(str(found.get(b, {}).get('Container', ''))) for k, b in APPS.items()}
+        afc = await HouseArrestService.create(ld, erosion)
         try:
-            await afc.set_file_contents('Documents/' + name, data)
+            prefs_at = f'Library/Preferences/{erosion}.plist'
+            try:
+                prefs = plistlib.loads(await afc.get_file_contents(prefs_at))
+            except Exception:
+                prefs = {}                                   # Erosion was never opened: it starts from these
+            title = os.path.splitext(name)[0]
+            mine = dict(id=str(uuid.uuid4()).upper(), name=title, folderName=f'ImportedTendies_{title}_{str(uuid.uuid4()).upper()}',
+                        descrNames=[], isOn=True, targetDescr='wpKit')
+            root = 'Documents/PosterBoard/Wallpapers'
+            for d in descr:
+                new, wid = str(uuid.uuid4()).upper(), random.randint(9999, 99999)
+                mine['descrNames'].append(new)
+                for n in files:
+                    if n.split('/')[1] != d:
+                        continue
+                    rel, body = n.split('/', 2)[2], z.read(n)
+                    base = rel.rsplit('/', 1)[-1]
+                    if base == 'com.apple.posterkit.provider.descriptor.identifier':
+                        body = str(wid).encode()
+                    elif base in IDS:
+                        try:
+                            info = plistlib.loads(body); info[IDS[base]] = wid
+                            body = plistlib.dumps(info, fmt=plistlib.FMT_BINARY)
+                        except Exception:
+                            pass
+                    path = f"{root}/{mine['folderName']}/{new}/{rel}"
+                    await afc.makedirs(path.rsplit('/', 1)[0])
+                    await afc.set_file_contents(path, body)
+            old = json.loads(prefs.get('tendiesArray') or '[]')
+            for o in old:
+                if o.get('name') == title and str(o.get('folderName', '')).startswith('ImportedTendies_'):
+                    try:
+                        await afc.rm(f"{root}/{o['folderName']}", force=True)
+                    except Exception:
+                        pass
+            prefs['tendiesArray'] = json.dumps([o for o in old if o.get('name') != title] + [mine], ensure_ascii=False)
+            if hashes['posterboard']:
+                prefs['pbContainerHash'] = hashes['posterboard'].group(1)
+            if hashes['phone']:
+                prefs['mpContainerHash'] = hashes['phone'].group(1)
+            await afc.set_file_contents(prefs_at, plistlib.dumps(prefs, fmt=plistlib.FMT_BINARY))
         finally:
             await afc.close()
-        where = 'iPad' if (ld.product_type or '').startswith('iPad') else 'iPhone'
-        return dict(ok=True, message=f'보냈어요. 기기의 파일 앱 → 나의 {where} → Erosion에 있어요.')
+        return dict(ok=True, message='Erosion에 넣었어요.')
     except Exception as e:
-        return dict(ok=False, message=f'보내지 못했어요 ({type(e).__name__}). 파일은 직접 옮겨 주세요.')
+        return dict(ok=False, message=f'넣지 못했어요 ({type(e).__name__}). 배경화면 파일 만들기로 받아서 직접 옮겨 주세요.')
     finally:
         await ld.close()
 
@@ -152,11 +209,11 @@ class H(SimpleHTTPRequestHandler):
         if u.path == '/api/made':
             self.send_response(204)
             return self.end_headers()
-        if u.path == '/api/device/send' and self.local():
+        if u.path == '/api/device/install' and self.local():
             name = os.path.basename(parse_qs(u.query).get('name', ['astrae.tendies'])[0])
             if not re.fullmatch('[A-Za-z0-9_. -]+[.]tendies', name):
                 return self.reply(dict(ok=False, message='파일 이름이 이상해요'), 400)
-            return self.reply(asyncio.run(send(name, data)))
+            return self.reply(asyncio.run(install(name, data)))
         self.reply({}, 404)
 
     def end_headers(self):

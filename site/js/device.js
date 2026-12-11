@@ -2,7 +2,7 @@
 // On the public site that address does not exist, so nothing here shows up.
 // It walks through getting the wallpaper onto the device as a checklist: what the program can see it ticks off by
 // itself (device, iOS version -> which file, Erosion installed, Developer Mode, the value in Erosion's Settings),
-// what it can do it does on one click (download links, the values to paste, sending the wallpaper), and what only
+// what it can do it does on one click (download links, importing the wallpaper into Erosion), and what only
 // a finger on the device can do it spells out.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -31,7 +31,7 @@ function step(done, title, body = '') {
 const copy = (label, v) => v ? `<div class="dv-val"><span>${label}</span><code>${esc(v)}</code><button data-copy="${esc(v)}">복사</button></div>` : '';
 
 function steps() {
-  const pad = d.target === 'ipad', kind = pad ? 'iPadOS' : 'iOS', where = pad ? '나의 iPad' : '나의 iPhone';
+  const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS';
   let h = step(true, `${esc(d.name || d.type)} · ${kind} ${esc(d.version)}`);
   if (d.file === null) return h + step(false, '움직이는 배경화면을 넣을 수 없어요', '<p>27.3 이상은 방법이 없어요. PNG 저장으로 그림 한 장을 쓰세요.</p>');
   if (d.file === 'ios26') return h + step(false, 'Nugget으로 넣어요', '<p>iOS 26 이하용 파일이 골라져 있어요. 배경화면 파일 만들기로 받은 뒤 적용 가이드 4장을 따라 하세요.</p>');
@@ -41,15 +41,15 @@ function steps() {
   h += step(d.devmode, '개발자 모드 켜기',
     `<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 스위치는 보이게 해 뒀어요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>`);
   if (!d.erosion) return h;
-  h += step(d.hash_set, 'Erosion에 값 넣기 (처음 한 번)',
-    `<p>Erosion → 톱니바퀴 → Container Hashes 칸에 붙여 넣어요. 메모나 메신저로 기기에 보내면 편해요.</p>` + copy('PosterBoard', d.posterboard) + copy('Phone', d.phone));
-  h += step(sent ? true : false, '배경화면을 기기로 보내기',
-    `<p>지금 구성을 파일로 만들어 기기의 Erosion 폴더에 넣어요.</p><div class="dv-btns"><button class="primary" id="dvSend" ${sending ? 'disabled' : ''}>${sending ? '보내는 중...' : '만들어서 보내기'}</button></div>`);
-  if (sent) h += `<li class="msg">${esc(sent)} <button id="dvMore">다시 보내기</button></li>`;
+  h += step(sent ? true : false, '배경화면을 Erosion에 넣기',
+    `<p>지금 구성을 파일로 만들어 Erosion에 바로 넣어요. Erosion이 묻는 값도 같이 넣어요. 기기에서 Erosion은 닫아 두세요.</p>
+     <div class="dv-btns"><button class="primary" id="dvSend" ${sending ? 'disabled' : ''}>${sending ? '넣는 중...' : '만들어서 넣기'}</button></div>`);
+  if (sent) h += `<li class="msg">${esc(sent)} <button id="dvMore">다시 넣기</button></li>`;
   h += step(null, '기기에서 마무리',
-    `<ol><li>Erosion → Tweaks → Custom Wallpapers → Import .tendies → ${where} → Erosion에서 파일 고르기</li>
-     <li>생긴 카드를 눌러 테두리 켜기 → Apply → Continue</li><li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
-     <li>잠금화면 길게 누르기 → + → 컬렉션에서 고르기</li></ol>`);
+    `<ol><li>Erosion → Tweaks → Custom Wallpapers. 카드가 켜진 채로 들어 있어요</li><li>오른쪽 위 Apply → Continue</li>
+     <li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li><li>잠금화면 길게 누르기 → + → 컬렉션에서 고르기</li></ol>
+     <details><summary>값을 직접 넣어야 할 때</summary><p>Custom Wallpapers가 회색이면 Erosion → 톱니바퀴 → Container Hashes 칸에 붙여 넣어요.</p>` +
+     copy('PosterBoard', d.posterboard) + copy('Phone', d.phone) + `</details>`);
   return h;
 }
 
@@ -70,7 +70,7 @@ async function send() {
   let said;
   try {
     const out = await window.astrae.build('ios27');
-    const r = await fetch('api/device/send?name=' + encodeURIComponent(`astrae_${window.astrae.target()}.tendies`), { method: 'POST', body: out.blob });
+    const r = await fetch('api/device/install?name=' + encodeURIComponent(`astrae_${window.astrae.target()}.tendies`), { method: 'POST', body: out.blob });
     const j = await r.json(); said = j.message; if (j.ok) sent = said;
   } catch (e) { said = '실패: ' + e.message; }
   sending = false; draw();
@@ -95,7 +95,7 @@ async function check(byHand) {
       #dev ol { margin: 4px 0 0; padding-left: 18px; color: var(--fg-2); display: flex; flex-direction: column; gap: 3px; }
       #dev button, .dv-a { height: 28px; padding: 0 10px; font-size: 12px; } #dev button.primary { height: 32px; font-size: 13px; }
       .dv-a { display: inline-flex; align-items: center; background: var(--muted); border-radius: var(--r); color: var(--fg); text-decoration: none; } .dv-a:hover { background: var(--border); }
-      .dv-btns { display: flex; gap: 8px; margin-top: 6px; }
+      .dv-btns { display: flex; gap: 8px; margin-top: 6px; } #dev details { margin-top: 6px; color: var(--fg-2); } #dev summary { cursor: pointer; }
       .dv-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .dv-val span { color: var(--fg-2); flex: none; width: 76px; }
       .dv-val code { flex: 1; min-width: 0; font: 11px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     </style>`);
