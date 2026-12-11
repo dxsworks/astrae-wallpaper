@@ -21,7 +21,7 @@ export class Doc {
   // bytes: () => Promise<Uint8Array> (PNG), made only when the file is packaged
   asset(name, bytes) { this.assets.set(name, bytes); return name; }
 
-  layer(name, w, h, x, y, { kind = 'CALayer', img, z = 0, transform, color, opacity = 1, radius = 0, clip = false, children = [], lid } = {}) {
+  layer(name, w, h, x, y, { kind = 'CALayer', img, z = 0, transform, color, opacity = 1, radius = 0, clip = false, children = [], lid, anim } = {}) {
     this.n += 1;
     const a = [`id="${lid || 'L' + this.n}"`, `name="${name}"`, `bounds="0 0 ${g(w)} ${g(h)}"`, `position="${g(x)} ${g(y)}"`,
       `zPosition="${g(z)}"`, `opacity="${g(opacity)}"`];
@@ -32,9 +32,16 @@ export class Doc {
     a.push(COMMON);
     const inner = [];
     if (img) inner.push(`<contents><CGImage src="assets/${img}"/></contents>`);
+    if (anim) inner.push(loop(anim));
     if (children.length) inner.push('<sublayers>\n' + children.join('\n') + '\n</sublayers>');
     const head = `<${kind} ${a.join(' ')}`;
     return inner.length ? `${head}>` + inner.join('') + `</${kind}>` : head + '/>';
+  }
+
+  // a moving picture's frames, the first again at the end so the loop runs on without a jump
+  frames(prefix, f) {
+    const names = f.frames.map((b, i) => this.asset(`${prefix}_${String(i).padStart(3, '0')}.jpg`, async () => b));
+    return { srcs: [...names, names[0]], dur: f.dur };
   }
 
   gyro(layer, axis, keyPath, lo, hi, view = 'Floating') { this.parallax.push([layer, axis, keyPath, lo, hi, view]); }
@@ -84,6 +91,7 @@ export class Doc {
 export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const ctx2d = c => { const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return x; };
 export const png = c => () => new Promise((ok, err) => c.toBlob(b => b ? b.arrayBuffer().then(a => ok(new Uint8Array(a))) : err(new Error('PNG로 바꾸지 못했어요')), 'image/png'));
+export const jpg = c => () => new Promise((ok, err) => c.toBlob(b => b ? b.arrayBuffer().then(a => ok(new Uint8Array(a))) : err(new Error('JPEG로 바꾸지 못했어요')), 'image/jpeg', 0.9));
 
 function crop(src, x0, y0, x1, y1) {
   const c = canvas(x1 - x0, y1 - y0); ctx2d(c).drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0); return c;
@@ -138,6 +146,9 @@ export class Dev {
 
   resize(im) { const c = canvas(...this.size); ctx2d(c).drawImage(im, 0, 0, ...this.size); return c; }
 
+  // a canvas-sized picture -> the sharp band alone, at asset scale (a moving picture's frames)
+  bandPicture(im) { const [x0, y0, x1, y1] = this.band; return cover(im, [pyRound((x1 - x0) * this.px), pyRound((y1 - y0) * this.px)]); }
+
   bandLayer(d, name, img, o = {}) {
     const [x0, y0, x1, y1] = this.band;
     return d.layer(name, x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2, { img, ...o });
@@ -155,12 +166,26 @@ export function bounds(pos, cfg) {
   return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), cfg.sweep * wd];
 }
 
+// contents stepping through frames forever (what CAPlayground writes for a video layer; plays on iOS 27)
+const loop = ({ srcs, dur }) => '<animations><animation type="CAKeyframeAnimation" calculationMode="linear" keyPath="contents" ' +
+  `beginTime="1e-100" duration="${g(dur)}" removedOnCompletion="0" repeatCount="inf" repeatDuration="0" speed="1" timeOffset="0" autoreverses="0">` +
+  '<values>' + srcs.map(n => `<CGImage src="assets/${n}"/>`).join('') + '</values></animation></animations>';
+
 // Soft sweep: the leftmost entry as the base; every next one comes in from the right edge behind a soft edge (clear ->
 // solid over bw) while the tilt goes over the switch span. A window carries it: the window moves with the tilt, the
 // picture inside moves back by as much, so it stays put on screen (make_tendies.py's striped sweep, a gradient for the stripes).
 export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
-  const kids = [d.layer('Lens 0', W, H, W / 2, H / 2, { img: d.asset('lens_0.png', png(frames[0])) })];
+  // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
+  // still of its first frame with the blurred fill sits behind)
+  const pics = (nm, j) => {
+    const f = frames[j];
+    if (!f.frames) return [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.png`, png(f)) })];
+    const anim = d.frames(`lens_${j}`, f), still = [];
+    if (dev.band[1] > 0) still.push(d.layer(`${nm} Fill`, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(f.first))) }));
+    return [...still, dev.bandLayer(d, nm, anim.srcs[0], { anim })];
+  };
+  const kids = pics('Lens 0', 0);
   if (frames.length === 1) return kids;
   const bw = SOFT * cfg.band * W, edge = d.asset('lens_edge.png', png(softEdge()));
   const [bs, S] = bounds(pos, cfg), m = (W + bw) / S;                // window speed, pt per unit tilt
@@ -168,10 +193,10 @@ export function lens(d, dev, frames, pos, cfg) {
     const t1 = b - S / 2;                                              // the edge enters at the right side at this tilt
     const x0 = W + m * t1;                                             // left side of the window at tilt 0
     const ws = m * (1 - t1);                                           // solid part: still covers the canvas at tilt +1
-    const nm = `Lens ${j + 1}`, img = d.asset(`lens_${j + 1}.png`, png(frames[j + 1]));
+    const nm = `Lens ${j + 1}`;
     const win = (tag, left, width) => {                                // a clip window at `left` inside the holder; picture fixed on screen
       const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
-        children: [d.layer(`${nm} ${tag} Picture`, W, H, W / 2, H / 2, { img })] });
+        children: pics(`${nm} ${tag} Picture`, j + 1) });
       d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
       return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, children: [inner] });
     };
@@ -219,7 +244,7 @@ export async function assemble(src) {
     layers = layers.concat(d.splice(C.j.tilt, charBytes(C, C.j.tilt)));
   } else {
     const frames = [];
-    for (const e of lock) frames.push(await still(e.k));
+    for (const e of lock) frames.push((src.animated && await src.animated(e.k, dev)) || await still(e.k));
     layers = layers.concat(lens(d, dev, frames, lock.map(e => e.pos), cfg));
   }
   if (src.text) layers.push(dev.bandLayer(d, 'Text', d.asset('text.png', src.textPng)));

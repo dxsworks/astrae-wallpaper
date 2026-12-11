@@ -1,0 +1,111 @@
+// Moving pictures (assets/vt/, tools/fetch_vt.py): the game's animated illustrations, drawn here with the Spine runtime.
+// Their idle animation loops (it ends in the pose it starts with); a separate blink, where a set has one, plays once
+// per loop. Background-only loops some sets have (tens of seconds to minutes) are left out: the background stays put.
+// Source space = the illustration's background rectangle at 1 px per Spine unit, y down from its top-left, so the
+// picture code places and zooms a moving picture exactly like a still one (rects, fit()).
+export const FPS = 15;                    // frames per second in a wallpaper file (15 looked smooth on an iPhone)
+export const MAX = 160;                   // most frames in one loop (160 played on an iPhone); longer loops get fewer a second
+const BLINK_AT = 0.4;                     // where in the loop the blink plays
+let ctx, renderer;
+const sets = new Map(), glc = document.createElement('canvas');
+
+function runtime() {
+  if (window.spine) return Promise.resolve();
+  return new Promise((ok, err) => {
+    const s = document.createElement('script'); s.src = 'vendor/spine-webgl.min.js';
+    s.onload = ok; s.onerror = () => err(new Error('움직이는 그림 도구를 불러오지 못했어요')); document.head.append(s);
+  });
+}
+
+// a set: { data, idle, blink, dur, region: [x0, y0, x1, y1] (Spine units, y up), w, h }
+export function load(id) {
+  if (!sets.has(id)) {
+    const p = (async () => {
+      await runtime();
+      if (!renderer) {
+        ctx = new spine.ManagedWebGLRenderingContext(glc, { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+        renderer = new spine.SceneRenderer(glc, ctx, true);
+      }
+      const am = new spine.AssetManager(ctx, `assets/vt/${id}/`);
+      am.loadBinary('skeleton.skel'); am.loadTextureAtlas('skeleton.atlas');
+      await am.loadAll();
+      const data = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(am.require('skeleton.atlas'))).readSkeletonData(am.require('skeleton.skel'));
+      const v = { data, idle: data.findAnimation('Idle'), blink: data.findAnimation('Blink') };
+      v.dur = v.idle.duration;
+      v.region = region(v);
+      v.w = v.region[2] - v.region[0]; v.h = v.region[3] - v.region[1];
+      return v;
+    })();
+    p.catch(() => sets.delete(id));
+    sets.set(id, p);
+  }
+  return sets.get(id);
+}
+
+// The picture's rectangle: draw the first pose small with a clear background and keep the rows and columns that are
+// (almost) fully opaque. Slot names don't tell it reliably: some sets split the background into strips or put the
+// sky in a slot of its own, and long effect lines reach far outside the picture.
+function region(v) {
+  const sk = new spine.Skeleton(v.data); sk.setToSetupPose();
+  v.idle.apply(sk, 0, 0, true, [], 1, spine.MixBlend.setup, spine.MixDirection.mixIn); sk.updateWorldTransform(spine.Physics.reset);
+  const off = new spine.Vector2(), size = new spine.Vector2(); sk.getBounds(off, size, []);
+  const s = 600 / Math.max(size.x, size.y), w = Math.round(size.x * s), h = Math.round(size.y * s);
+  const px = paint(sk, w, h, off.x + size.x / 2, off.y + size.y / 2, s, true);
+  const opaque = (x, y) => px[((h - 1 - y) * w + x) * 4 + 3] > 250;          // readPixels rows go bottom-up
+  const run = (n, full) => {                                                 // longest stretch of indices that are full
+    let best = [0, -1], a = -1;
+    for (let i = 0; i <= n; i++) { if (i < n && full(i)) { if (a < 0) a = i; } else if (a >= 0) { if (i - 1 - a > best[1] - best[0]) best = [a, i - 1]; a = -1; } }
+    return best;
+  };
+  const cover = (n, f) => { let k = 0; for (let i = 0; i < n; i++) k += f(i); return k / n; };
+  const [y0, y1] = run(h, y => cover(w, x => opaque(x, y)) > 0.6);
+  const [x0, x1] = run(w, x => cover(y1 - y0 + 1, i => opaque(x, y0 + i)) > 0.98);
+  const [ya, yb] = run(h, y => y >= y0 && y <= y1 && cover(x1 - x0 + 1, i => opaque(x0 + i, y)) > 0.98);
+  if (x1 - x0 < 20 || yb - ya < 20) return [v.data.x, v.data.y, v.data.x + v.data.width, v.data.y + v.data.height];
+  const ux = x => off.x + x / s, uy = y => off.y + size.y - y / s;            // pixel edges -> Spine units (y up)
+  return [ux(x0 + 1), uy(yb), ux(x1), uy(ya + 1)].map(Math.round);           // one pixel in from each side
+}
+
+// a playing copy: step(dt) moves it on (physics included), so frames taken one loop after the start repeat seamlessly
+export function player(v) {
+  const sk = new spine.Skeleton(v.data), st = new spine.AnimationState(new spine.AnimationStateData(v.data));
+  sk.setToSetupPose(); st.setAnimation(0, v.idle.name, true);
+  let time = 0;
+  const pl = {
+    sk,
+    step(dt) {
+      time += dt; st.update(dt); st.apply(sk);
+      if (v.blink) {        // past its end it is applied at the end, so the eyes are surely open again
+        const tb = (time % v.dur) - BLINK_AT * v.dur;
+        if (tb >= 0 && tb < v.blink.duration + 0.5) v.blink.apply(sk, 0, Math.min(tb, v.blink.duration), false, [], 1, spine.MixBlend.replace, spine.MixDirection.mixIn);
+      }
+      sk.update(dt); sk.updateWorldTransform(spine.Physics.update);
+      return pl;
+    },
+  };
+  return pl.step(0);
+}
+// the loop's first pose after one loop of settling (what a still of a moving picture shows)
+export const rest = v => v.rest || (v.rest = warm(v));
+export function warm(v) { const pl = player(v), n = Math.round(v.dur * FPS); for (let i = 0; i < n; i++) pl.step(v.dur / n); return pl; }
+
+// skeleton sk drawn on the shared WebGL canvas (w x h), camera at (cx, cy) Spine units, s px per unit; clear = transparent
+// background and its pixels returned, else black and alpha kept at 1 (semi-transparent effects would leave holes)
+function paint(sk, w, h, cx, cy, s, clear = false) {
+  if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+  const gl = ctx.gl, cam = renderer.camera;
+  gl.viewport(0, 0, w, h); gl.colorMask(true, true, true, true);
+  gl.clearColor(0, 0, 0, clear ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (!clear) gl.colorMask(true, true, true, false);
+  cam.position.x = cx; cam.position.y = cy; cam.zoom = 1 / s; cam.viewportWidth = w; cam.viewportHeight = h; cam.update();
+  renderer.begin(); renderer.drawSkeleton(sk, false); renderer.end();
+  gl.colorMask(true, true, true, true);
+  if (!clear) return null;
+  const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px;
+}
+
+// the pose of pl onto V = { ctx, w, h }, showing source rectangle r = [x, y, w, h] (r has V's aspect)
+export function draw(v, pl, V, r, alpha = 1) {
+  paint(pl.sk, V.w, V.h, v.region[0] + r[0] + r[2] / 2, v.region[3] - r[1] - r[3] / 2, V.w / r[2]);
+  V.ctx.globalAlpha = alpha; V.ctx.drawImage(glc, 0, 0); V.ctx.globalAlpha = 1;
+}

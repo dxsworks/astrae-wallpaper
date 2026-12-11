@@ -37,7 +37,7 @@
   .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .7; transition: opacity .15s; }
   .thumbs button:hover img, .thumbs button.on img { opacity: 1; }
   .thumbs button.on { outline-color: var(--accent); }
-  #arts { grid-template-columns: repeat(3, 1fr); } #arts button { aspect-ratio: 3 / 2; }
+  #arts, #vts { grid-template-columns: repeat(3, 1fr); } #arts button, #vts button { aspect-ratio: 3 / 2; }
   #chars { grid-template-columns: repeat(6, 1fr); } #chars button { aspect-ratio: 9 / 18; }
   .dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #000a; }
   .thumbs button.off img { opacity: .2; }
@@ -111,6 +111,10 @@
       <h2>배경 그림</h2>
       <div id="arts" class="thumbs"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
+    </section>
+    <section id="vtBox" hidden>
+      <h2>움직이는 그림</h2>
+      <div id="vts" class="thumbs"></div>
     </section>
     <section id="charBox" hidden>
       <h2>캐릭터 <span id="charName"></span></h2>

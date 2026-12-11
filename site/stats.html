@@ -159,7 +159,7 @@ function render() {
   body.append(dc); daily(plot, cal); onresize = () => daily(plot, cal);
 
   // which pictures and characters, by the slot they were put in
-  const known = new Map([...cfg.arts.map(a => [a.id, { name: a.label, thumb: `assets/thumb/${a.id}.jpg` }]), ...cfg.chars.map(c => ['ch:' + c.id, { name: c.name, thumb: `assets/thumb/ch_${c.id}.jpg` }])]);
+  const known = new Map([...cfg.arts.map(a => [a.id, { name: a.label, thumb: a.thumb || `assets/thumb/${a.id}.jpg` }]), ...cfg.chars.map(c => ['ch:' + c.id, { name: c.name, thumb: `assets/thumb/ch_${c.id}.jpg` }])]);
   const use = new Map();
   for (const r of data.items) {              // one row per name: the phone and tablet cuts of a picture are the same picture
     const k = known.get(r.item); if (!k) continue;
@@ -244,7 +244,11 @@ function combos(known) {
 async function load() {
   $('body').classList.add('stale');          // the old numbers stay in place, dimmed, until the new ones arrive
   try {
-    cfg = cfg || await (await fetch('assets/config.json')).json();
+    if (!cfg) {
+      cfg = await (await fetch('assets/config.json')).json();
+      for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))      // moving pictures
+        cfg.arts.push({ id: v.id, label: '움직이는 그림 ' + v.label, thumb: `assets/vt/${v.id}/thumb.jpg` });
+    }
     const r = await fetch('api/stats' + (days ? '?days=' + days : ''), { headers: { 'x-stats-key': localStorage.getItem(KEY) || '' } });
     if (r.status === 401) { locked(localStorage.getItem(KEY) ? '키가 맞지 않아요.' : ''); return; }
     if (!r.ok) throw 0;

@@ -3,6 +3,7 @@ import { parseLayers, bindings, render, parseCaml } from './sim.js';
 import { Dev, assemble, canvas, png, SOFT } from './caml.js';
 import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
+import * as vt from './vt.js';
 
 const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드' };
 const CH_OPEN = 0.3;       // character as a still picture: eyes open, cut-in bands not in yet
@@ -76,6 +77,9 @@ async function init() {
   cfg = await (await fetch('assets/config.json')).json();
   for (const t in cfg.models) model[t] = Object.keys(cfg.models[t])[0];
   for (const p of await mine.list()) cfg.arts.push(own(p));
+  // moving pictures (vt.js): placed like pictures, loop in the preview and in the wallpaper file
+  for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))
+    cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg` });
   restore();
   art = cfg.arts.find(here).id;
   arts();
@@ -95,7 +99,8 @@ function arts() {
   const btn = a => `<button data-a="${a.id}" title="${a.label}"><img src="${thumbOf(a.id)}" alt="${a.label}" loading="lazy">` +
     (a.mine ? `<i class="del" data-del="${a.id}" role="button" tabindex="0" title="내 사진 지우기" aria-label="내 사진 지우기">${CLOSE.slice(3, -4)}</i>` : '') + '</button>';
   $('arts').innerHTML = `<button id="addArt" class="add" title="내 사진 넣기 · 이 브라우저에만 저장돼요" aria-label="내 사진 넣기">${PLUS}</button>` +
-    [...cfg.arts.filter(a => a.mine).reverse(), ...cfg.arts.filter(a => !a.mine)].map(btn).join('');
+    [...cfg.arts.filter(a => a.mine).reverse(), ...cfg.arts.filter(a => !a.mine && !a.vt)].map(btn).join('');
+  $('vts').innerHTML = cfg.arts.filter(a => a.vt).map(btn).join(''); $('vtBox').hidden = !$('vts').children.length;
   $('addArt').onclick = () => $('file').click();
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { stop(); ch = null; art = b.dataset.a; show(); });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = b.onkeydown = e => {
@@ -212,7 +217,11 @@ function character(id) {
 async function need(k) {     // load whatever a key needs to be drawn
   if (!k) return;
   if (isCh(k)) await character(k.slice(3));
-  else if (!imgs[k]) imgs[k] = await load((artOf(k) || {}).src || `assets/art/${k}.webp`);
+  else if (!imgs[k]) {
+    const a = artOf(k) || {};
+    if (a.vt) { const v = await vt.load(a.vt); imgs[k] = { width: v.w, height: v.h, vt: v }; }      // size is all fit() needs
+    else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
+  }
 }
 const ovUrl = kind => `assets/text/${kind}_${target}_${model[target]}.png`;
 
@@ -231,8 +240,17 @@ async function show() {
   // characters are heavy (each ~100 MB decoded): keep only the ones on screen or in the composition
   const keep = new Set(keys.filter(isCh).map(q => target + chOf(q)));
   for (const q of chars.keys()) if (!keep.has(q)) chars.delete(q);
-  cv.width = Math.round(W * p); cv.height = Math.round(H * p); realSize(); draw();
+  cv.width = Math.round(W * p); cv.height = Math.round(H * p); realSize(); draw(); play();
 }
+// a moving picture on the screen plays while it is there (the editing view shows what is picked)
+let ticking = 0;
+function tick(now) {
+  const v = (imgs[cur()] || {}).vt;
+  if (!v || !editing()) { ticking = 0; return; }
+  (v.live = v.live || vt.player(v)).step(Math.min((now - ticking) / 1000, 0.1)); ticking = now;
+  draw(); requestAnimationFrame(tick);
+}
+function play() { if (!ticking && (imgs[cur()] || {}).vt) { ticking = performance.now(); requestAnimationFrame(tick); } }
 
 // Show each model at its real size next to the others: the biggest of the family fills the space, smaller screens
 // are smaller in the same ratio. Inches = pixels / ppi (iPhone 460, iPad 264, iPad mini 326).
@@ -269,6 +287,7 @@ const tilted = (V, c, t) => render(V.ctx, c.tilt.layers, c.tilt.bind, c.tilt.ima
 function still(V, k, closed = false, alpha = 1) {      // a picture at its saved position, or a character's still
   V.ctx.globalAlpha = alpha;
   if (isCh(k)) flat(V, C(k), closed);
+  else if (imgs[k].vt) { const v = imgs[k].vt; vt.draw(v, V.ctx.canvas === cv && v.live || vt.rest(v), V, R(k), alpha); }   // a file gets the loop's first pose
   else { const r = R(k); V.ctx.drawImage(imgs[k], r[0], r[1], r[2], r[3], 0, 0, V.w, V.h); }
   V.ctx.globalAlpha = 1;
 }
@@ -449,6 +468,22 @@ function count(kind, roles) {
     : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: text[target] };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
+// a moving picture on the lock screen as its loop: JPEG frames at the screen's size (vt.FPS a second), taken one loop
+// after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
+async function frames(k, dev) {
+  if (!(artOf(k) || {}).vt) return null;
+  await need(k);
+  const v = imgs[k].vt, n = Math.min(Math.round(v.dur * vt.FPS), vt.MAX), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
+  let first;
+  for (let i = 0; i < n; i++) {
+    vt.draw(v, pl, V, r);
+    if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); }
+    const b = await new Promise(ok => dev.bandPicture(V.ctx.canvas).toBlob(ok, 'image/jpeg', 0.88));
+    out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
+    if (i % 10 === 0) status(`만드는 중... 움직이는 그림 ${i} / ${n}`);
+  }
+  return { frames: out, dur: v.dur, first };
+}
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
 async function build(variant = $('ios').value) {
   const F = filled();
@@ -458,6 +493,7 @@ async function build(variant = $('ios').value) {
   const made = await assemble({
     cfg, target, model: model[target], lock: F.map(f => ({ pos: f.p, k: f.k })), unlock: unlock[target], home: home[target], aod: aod[target], text: text[target],
     picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
+    animated: frames,
     character: async id => { await need('ch:' + id); return C('ch:' + id); },
     textPng: async () => new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer()),
   });
