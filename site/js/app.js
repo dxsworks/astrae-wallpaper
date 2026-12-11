@@ -265,7 +265,10 @@ addEventListener('resize', () => cfg && realSize());
 // same rule as make_new.fit: keep centre and height, force the canvas aspect, stay inside the picture
 function fit(r, id = art) {
   const [W, H] = size(), im = imgs[id], ar = W / H, hMax = Math.min(im.height, im.width / ar);
-  if (!r) return [(im.width - hMax * ar) / 2, (im.height - hMax) / 2, hMax * ar, hMax];
+  if (!r) {             // not moved yet: centred, or around the picture's own focus (fx, 0..1 across: where the character is in a wide picture)
+    const w = hMax * ar, fx = (artOf(id) || {}).fx ?? 0.5;
+    return [Math.min(Math.max(fx * im.width - w / 2, 0), im.width - w), (im.height - hMax) / 2, w, hMax];
+  }
   const cx = r[0] + r[2] / 2, h = Math.min(Math.max(r[3], hMax / 3), hMax), w = h * ar;
   return [Math.min(Math.max(cx - w / 2, 0), im.width - w), Math.min(Math.max(r[1], 0), im.height - h), w, h];
 }

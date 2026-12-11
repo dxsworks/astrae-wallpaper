@@ -31,6 +31,11 @@ def jdump(obj, path, **kw):
 
 
 # ---------------------------------------------------------------- pictures, thumbnails, text layers
+# where the character is across a wide picture (0..1), so a phone starts on it instead of the middle: the game's
+# animated illustrations (import_folder.py 'vt..'), one landscape picture for both devices
+FOCUS = dict(vt02=.37, vt05=.37, vt10=.38, vt16=.55, vt27=.27, vt28=.66, vt29=.42, vt30=.45)
+
+
 def pictures(tool):
     cfg = json.load(open(os.path.join(tool, 'out/tool/config.json'), encoding='utf-8'))
     for d in ('art', 'thumb', 'text'):
@@ -42,7 +47,7 @@ def pictures(tool):
             print('skip (no file)', a['id']); continue
         shutil.copy(src, os.path.join(OUT, f'art/{a["id"]}.webp'))
         shutil.copy(os.path.join(tool, f'out/tool/th_{a["id"]}.jpg'), os.path.join(OUT, f'thumb/{a["id"]}.jpg'))
-        arts.append(a)
+        arts.append(dict(a, fx=FOCUS[a['id']]) if a['id'] in FOCUS else a)
     for target, models in cfg['models'].items():
         for m in models:
             for kind in ('ov', 'ova'):
