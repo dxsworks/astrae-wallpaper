@@ -247,21 +247,16 @@ function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right
   const F = filled(), n = F.length, ctx = V.ctx;
   if (!n) return isCh(cur()) ? (flat(V, C(cur()), true), cutin(V, C(cur()), CH_OPEN)) : still(V, cur());
   if (n === 1) return isCh(F[0].k) ? tilted(V, C(F[0].k), t * cfg.range) : still(V, F[0].k);    // a character: eyes closed at rest, tilting opens them, then the cut-in (done by cfg.range, the slider's end)
-  // same switch points and sweep as caml.js bounds() / lens(), so this is what the wallpaper file does: the next entry
-  // comes in from the right behind a band of fine lines. The slider's two ends stand for the tilt that reaches the
-  // outermost picture (cfg.range there), as in the local tool.
+  // same switch points as caml.js bounds() / lens(), so this is what the wallpaper file does: the next entry fades in
+  // through fine lines, then whole. The slider's two ends stand for the tilt that reaches the outermost picture.
   const wd = 2 / (2 * Math.max(...F.map(f => Math.abs(f.p)), 1) + 1), S = cfg.sweep * wd, B = F.slice(1).map((f, j) => (F[j].p + f.p) / 2 * wd);
-  let i = 0; while (i < n - 2 && t > B[i] + S / 2) i++;
-  const f = Math.min(Math.max((t - (B[i] - S / 2)) / S, 0), 1);
-  still(V, f < 1 ? F[i].k : F[i + 1].k);
-  if (f > 0 && f < 1) {
-    const pt = new Dev(target, model[target], cfg).W, k = V.w / pt, band = Math.round(cfg.band * pt) * k, q = Math.max(2, Math.round(pt / 344)) * k;
-    const x0 = V.w - f * (V.w + band);
-    ctx.save(); ctx.beginPath();
-    for (let x = 0; x < band; x += q) { const c = (x + q / 2) / band; ctx.rect(x0 + x + q * (1 - c), 0, q * c, V.h); }
-    ctx.rect(x0 + band, 0, V.w, V.h);
-    ctx.clip(); still(V, F[i + 1].k); ctx.restore();
-  }
+  const q = 3 * V.w / new Dev(target, model[target], cfg).W, clamp = v => Math.min(Math.max(v, 0), 1);
+  still(V, F[0].k);
+  B.forEach((b, j) => {
+    const a1 = clamp((t - b + S / 2) / (S / 2)), a2 = clamp((t - b) / (S / 2)), k = F[j + 1].k;
+    if (a1 > 0 && a2 < 1) { ctx.save(); ctx.beginPath(); for (let x = 0; x < V.w; x += 2 * q) ctx.rect(x, 0, q, V.h); ctx.clip(); still(V, k, false, a1); ctx.restore(); }
+    if (a2 > 0) still(V, k, false, a2);
+  });
 }
 // S = { playing, aodView, p: swipe / cut-in progress, tilt, grid, chrome, preview: on the screen, not an export }
 function paint(V, S) {

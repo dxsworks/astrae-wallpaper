@@ -1,5 +1,5 @@
 // CAML writer and the composition -> one wallpaper document.
-// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, comb, lens, assemble).
+// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, lens, assemble); the lock-screen switch is lenticular here.
 // Numbers are formatted the way Python does, so the same composition gives the same main.caml text.
 const COMMON = 'allowsEdgeAntialiasing="1" allowsGroupOpacity="1" contentsFormat="RGBA8" cornerCurve="circular"';
 
@@ -155,49 +155,30 @@ export function bounds(pos, cfg) {
   return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), cfg.sweep * wd];
 }
 
-// Mask of the sweeping band (alpha only): fine vertical lines, q wide, that grow from nothing on the left to solid on
-// the right over a faint ramp, so old and new picture interlace like under a lenticular lens (make_tendies.comb)
-export function comb(band, q, h, px = 4) {
-  const w = pyRound(band * px), Q = q * px, c = canvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h);
-  for (let i = 0; i < w; i++) {
-    const mid = (Math.floor(i / Q) + 0.5) * Q / w;                   // centre of this line, 0..1 across the band
-    const a = i % Q >= Q * (1 - mid) ? 255 : pyRound(140 * i / w);
-    for (let y = 0; y < h; y++) im.data[(y * w + i) * 4 + 3] = a;
-  }
-  x.putImageData(im, 0, 0);
+// Mask of fine vertical lines (alpha only) across the whole screen: q pt on, q pt off, 4 px per pt
+export function lines(W, q, h = 8, px = 4) {
+  const w = pyRound(W * px), c = canvas(w, h), x = ctx2d(c);
+  x.fillStyle = '#000';
+  for (let i = 0; i < W; i += 2 * q) x.fillRect(i * px, 0, q * px, h);
   return c;
 }
 
-function half(im) { const c = canvas(Math.floor(im.width / 2), Math.floor(im.height / 2)); ctx2d(c).drawImage(im, 0, 0, c.width, c.height); return c; }
-
-// Leftmost entry as the base. Every next one stays put on screen behind two clip windows that slide in from the right
-// with tilt (outer holder +x, inner holders -x): a narrow band masked into fine lines, then a plain window that keeps
-// the picture covered up to tilt +1 (make_tendies.lens)
+// Lenticular: the leftmost entry as the base, every next one twice above it. Tilting into a switch first fades the
+// next picture in through fine lines (the two interlace like a lenticular card), then fades it in whole.
 export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   const kids = [d.layer('Lens 0', W, H, W / 2, H / 2, { img: d.asset('lens_0.png', png(frames[0])) })];
   if (frames.length === 1) return kids;
-  const band = pyRound(cfg.band * W), q = Math.max(2, pyRound(W / 344));
-  const linesImg = d.asset('lens_comb.png', png(comb(band, q, 8)));
-  const [bs, S] = bounds(pos, cfg), m = (W + band) / S;              // window speed, pt per unit tilt
+  const stripes = d.asset('lens_lines.png', png(lines(W, 3)));
+  const [bs, S] = bounds(pos, cfg), u = t => (t + 1) / 2;            // gyro values are set at tilt -1 and +1
   bs.forEach((b, j) => {
-    const t1 = b - S / 2;                                              // the band enters at the right edge at this tilt
-    const x0 = W + m * t1;                                             // left edge of the band at tilt 0
-    const ws = m * (1 - t1);                                           // plain window: still covers the canvas at tilt +1
-    const nm = `Lens ${j + 1}`, f = frames[j + 1];
-    const full = d.asset(`lens_${j + 1}.png`, png(f)), soft = d.asset(`lens_${j + 1}_band.png`, png(half(f)));
-    const win = (tag, left, width, img) => {                          // a clip window at `left` inside the holder; picture fixed on screen
-      const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
-        children: [d.layer(`${nm} ${tag} Picture`, W, H, W / 2, H / 2, { img })] });
-      d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
-      return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, children: [inner] });
-    };
-    const mask = d.layer(`${nm} Comb`, band, H, band / 2, H / 2, { img: linesImg });     // a layer's mask sits in its own element
-    const lines = win('Band', 0, band, soft).replace('<sublayers>', () => `<mask>${mask}</mask><sublayers>`);
-    const outer = d.layer(`${nm} Out`, band + ws, H, x0 + (band + ws) / 2, H / 2, { kind: 'CATransformLayer',
-      children: [lines, win('Solid', band, ws, full)] });
-    d.gyro(`${nm} Out`, 'x', 'transform.translation.x', m, -m, 'Background');
-    kids.push(outer);
+    const nm = `Lens ${j + 1}`, img = d.asset(`lens_${j + 1}.png`, png(frames[j + 1]));
+    const mask = d.layer(`${nm} Lines Mask`, W, H, W / 2, H / 2, { img: stripes });
+    const mixed = d.layer(`${nm} Lines`, W, H, W / 2, H / 2, { opacity: 0, children: [d.layer(`${nm} Lines Picture`, W, H, W / 2, H / 2, { img })] })
+      .replace('<sublayers>', () => `<mask>${mask}</mask><sublayers>`);
+    d.gyro(`${nm} Lines`, 'x', 'opacity', ...ramp(u(b - S / 2), u(b)), 'Background');
+    d.gyro(nm, 'x', 'opacity', ...ramp(u(b), u(b + S / 2)), 'Background');
+    kids.push(mixed, d.layer(nm, W, H, W / 2, H / 2, { opacity: 0, img }));
   });
   return kids;
 }
