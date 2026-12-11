@@ -113,22 +113,23 @@ python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.te
 - 아이패드는 가로 화면만 미리본다.
 - 캐릭터 한 명을 고르면 그림 10장쯤(1.5MB)을 받고, 풀면 100MB쯤 메모리를 쓴다. 화면이나 구성에 없는 캐릭터는 바로 버린다.
 
-## 배포 순서 (아직 하지 않았다)
+## 배포
 
-포트폴리오(dxsworks.com)는 Railway에 올라가 있고, 도메인의 네임서버는 Cloudflare다. 그래서 **Cloudflare Pages에 직접 올리고 서브도메인을 붙이는 방법**을 추천한다. 같은 Cloudflare 계정이라 DNS 레코드를 따로 만들 필요가 없고, 무료이고, 포트폴리오 서비스와 완전히 분리된다. 저장소를 GitHub에 올리지 않아도 배포된다.
+2026-12-11에 Cloudflare Pages에 올렸다. 주소는 https://astrae-wallpaper.pages.dev 이고, 서브도메인은 붙이지 않았다(dxsworks.com DNS는 건드리지 않았다). 계정은 Gmail로 가입한 Cloudflare 계정이다.
 
-1. Cloudflare 로그인: `npx wrangler login`
-2. 프로젝트 만들기: `npx wrangler pages project create astrae-wallpaper --production-branch main`
-3. 올리기: `npx wrangler pages deploy site --project-name astrae-wallpaper`
-   - `*.pages.dev` 주소가 나온다. 여기서 먼저 열어 본다.
-4. 서브도메인 붙이기: Cloudflare 대시보드 → Workers & Pages → astrae-wallpaper → Custom domains → 원하는 주소(예: `astrae.dxsworks.com`) 입력. CNAME이 자동으로 생긴다.
-5. `site/index.html` 아래쪽의 삭제 요청 연락처(지금은 Gmail 주소)가 맞는지 확인한다.
+다시 올리기(이 PC에서, 자산이 `site/assets`에 있어야 한다):
 
-Railway에도 올릴 수 있다. 다만 정적 파일을 내줄 서버(Caddy 등)를 서비스로 하나 더 띄워야 하고, 그림 108MB를 저장소나 이미지에 넣어야 하고, 켜 둔 만큼 사용료가 나간다. 서브도메인은 Railway가 알려 주는 주소로 Cloudflare에 CNAME을 직접 추가한다.
+```
+npx wrangler pages deploy site --project-name astrae-wallpaper --branch main
+```
 
-Pages 무료 한도는 파일 2만 개, 파일 하나에 25MiB다(올리기 전에 Cloudflare 문서에서 한 번 더 확인). 지금은 475개, 최대 9.3MB라 걸리지 않는다.
+처음 한 번 한 일과 알아 둘 점:
 
-자산을 고친 뒤에는 3번만 다시 한다.
+- 로그인은 Pages 권한만 줬다: `npx wrangler login --scopes account:read user:read pages:write`. 기본 로그인은 결제·DNS·Workers 권한까지 달라고 한다. 다른 기기에서 올릴 때도 이렇게 로그인한다.
+- 지금 wrangler는 Pages 프로젝트를 만들 때 Workers로 넘기려 하고, Pages 권한만으로는 실패한다. 그래서 프로젝트는 `npx wrangler pages project create astrae-wallpaper --production-branch main --force`로 만들었다. 이미 만들어졌으니 앞으로는 `--force`가 필요 없다.
+- 그때 wrangler가 `wrangler.jsonc`를 만들고 `.gitignore`를 고쳤는데, 되돌리고 `.wrangler/`만 무시 목록에 넣었다.
+- 서브도메인을 붙이려면: 대시보드 → Workers & Pages → astrae-wallpaper → Custom domains. 도메인이 같은 Cloudflare 계정에 있어야 CNAME이 자동으로 생긴다.
+- Pages 한도는 파일 2만 개, 파일 하나에 25MiB다. 지금은 482개, 최대 9.3MB다.
 
 ### git과 자산
 
