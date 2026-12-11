@@ -2,13 +2,13 @@
 // On the public site that address does not exist, so nothing here shows up.
 // It walks through getting the wallpaper onto the device as a checklist: what the program can see it ticks off by
 // itself (device, iOS version -> which file, Erosion installed, Developer Mode, the value in Erosion's Settings),
-// what it can do it does on one click (download links, copying the values to paste), and what only
+// what it can do it does (fetching Impactor and Erosion, copying the values to paste), and what only
 // a finger on the device can do it spells out.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const IMPACTOR = 'https://github.com/khcrysalis/Impactor/releases/latest/download/Impactor-windows-x86_64-portable.exe';
 const EROSION = 'https://github.com/jailbreakdotparty/Erosion/releases/latest';
-let d = null, timer, open = true;
+let d = null, tools = null, timer, open = true;
 
 async function ask() {
   try {
@@ -30,14 +30,25 @@ function step(done, title, body = '') {
 }
 const copy = (label, v) => v ? `<div class="dv-val"><span>${label}</span><code>${esc(v)}</code><button data-copy="${esc(v)}">복사</button></div>` : '';
 
+// installing Erosion: the program fetches Impactor and Erosion's .ipa by itself (api/tools); the links are the way out
+// when that fails
+const HOW = 'Impactor를 열어 Apple ID로 로그인하고, Erosion .ipa를 창에 끌어다 놓아요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.';
+function getting() {
+  const t = tools && [tools.impactor, tools.erosion], pct = x => x.size ? Math.round(100 * (x.done || 0) / x.size) + '%' : '준비 중';
+  if (t && t.every(x => x.state === 'done'))
+    return `<p>Impactor와 Erosion을 다운로드 폴더의 AstraeWallpaper에 받아 뒀어요. ${HOW}</p><div class="dv-btns"><button id="dvDir">받은 폴더 열기</button></div>`;
+  if (t && !t.some(x => x.state === 'error'))
+    return `<p>Impactor와 Erosion을 받는 중이에요 · Impactor ${t[0].state === 'done' ? '완료' : pct(t[0])} · Erosion ${t[1].state === 'done' ? '완료' : pct(t[1])}</p>`;
+  return `<p>${t ? '자동으로 받지 못했어요. 아래에서 직접 받아 주세요. ' : ''}${HOW}</p>
+     <div class="dv-btns"><a class="dv-a" href="${IMPACTOR}">Impactor 받기</a><a class="dv-a" id="dvIpa" href="${EROSION}" target="_blank" rel="noopener">Erosion 받기</a></div>`;
+}
+
 function steps() {
   const kind = d.target === 'ipad' ? 'iPadOS' : 'iOS';
   let h = step(true, `${esc(d.name || d.type)} · ${kind} ${esc(d.version)}`);
   if (d.file === null) return h + step(false, '움직이는 배경화면을 넣을 수 없어요', '<p>27.3 이상은 방법이 없어요. PNG 저장으로 그림 한 장을 쓰세요.</p>');
   if (d.file === 'ios26') return h + step(false, 'Nugget으로 넣어요', '<p>iOS 26 이하용 파일이 골라져 있어요. 배경화면 파일 만들기로 받은 뒤 적용 가이드 4장을 따라 하세요.</p>');
-  h += step(!!d.erosion, 'Erosion 설치',
-    `<p>Impactor와 Erosion을 받아요. Impactor를 열어 Apple ID로 로그인하고, 받은 .ipa를 창에 끌어다 놓아요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.</p>
-     <div class="dv-btns"><a class="dv-a" href="${IMPACTOR}">Impactor 받기</a><a class="dv-a" id="dvIpa" href="${EROSION}" target="_blank" rel="noopener">Erosion 받기</a></div>`);
+  h += step(!!d.erosion, 'Erosion 설치', getting());
   h += step(d.devmode, '개발자 모드 켜기',
     `<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 스위치는 보이게 해 뒀어요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>`);
   if (!d.erosion) return h;
@@ -59,6 +70,7 @@ function draw() {
   $('dvFold').onclick = () => { open = !open; draw(); };
   $('dvAgain').onclick = () => check(true);
   el.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; });
+  if ($('dvDir')) $('dvDir').onclick = () => fetch('api/tools/open', { method: 'POST' });
   if ($('dvIpa')) $('dvIpa').onclick = async e => { e.preventDefault(); location.href = await erosionIpa(); };
 }
 
@@ -68,6 +80,10 @@ async function check(byHand) {
   if (!j) return;                                             // the public site: no program behind the page
   const first = !d, was = d && d.state;
   d = j;
+  const need = d.state === 'ok' && d.file === 'ios27' && !d.erosion;      // Erosion is not on the device yet: fetch what installs it
+  if (need && !(tools && tools.impactor.state === 'done' && tools.erosion.state === 'done'))
+    try { tools = await (await fetch('api/tools', { method: 'POST' })).json(); } catch (e) { tools = null; }
+  const busy = need && tools && [tools.impactor, tools.erosion].some(x => x.state === 'loading');
   if (first) {
     document.head.insertAdjacentHTML('beforeend', `<style>
       #dev { position: fixed; right: 16px; top: calc(var(--top, 120px) + 12px); z-index: 6; width: 340px; max-height: calc(100vh - var(--top, 120px) - 110px); overflow: auto; background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 14px 12px; font-size: 13px; box-shadow: 0 8px 24px #0008; }
@@ -88,7 +104,7 @@ async function check(byHand) {
   }
   if (d.state === 'ok' && d.file && (byHand || was !== 'ok')) $('ios').value = d.file;      // pick the file this device needs
   draw();
-  if (document.visibilityState === 'visible') timer = setTimeout(check, d.state === 'ok' && d.erosion && d.devmode ? 20000 : 4000);
+  if (document.visibilityState === 'visible') timer = setTimeout(check, busy ? 1000 : d.state === 'ok' && d.erosion && d.devmode ? 20000 : 4000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 check();
