@@ -1,0 +1,187 @@
+# 개발 메모
+
+Astrae Oratio 그림과 캐릭터로 아이폰·아이패드 배경화면을 만드는 팬 제작 도구다. 서버 없이 브라우저만으로 돈다. 로컬에서 쓰던 파이썬 툴(`tool_server.py` + `tool.html`)을 정적 사이트로 옮긴 것이다.
+
+- 그림·캐릭터 고르기, 드래그·휠 위치 조정, 잠금화면(다섯 칸)·밀어 올릴 때·홈 화면·꺼진 화면(AOD) 구성
+- 기울기·밀기·AOD 미리보기, 기기 화면(다이내믹 아일랜드·시계) 표시
+- 기기 해상도 PNG 내보내기
+- 효과가 들어간 배경화면 파일(.tendies) 내보내기: iOS 27(Erosion)용, iOS 26 이하(Nugget)용
+- 구성은 브라우저 저장소(localStorage)에 저절로 저장
+
+비영리 팬 제작물이다. 그림과 캐릭터의 권리는 권리자에게 있다(©Dynamis One Licensed to NC Corporation). 권리자 요청이 오면 바로 내린다(아래 "내리는 법").
+
+## 구조
+
+```
+site/                 올라가는 것 전부. 빌드 단계 없음
+  index.html          화면과 스타일
+  guide.html          배경화면 적용 가이드 페이지. INSTALL_GUIDE.md를 읽어서 그린다
+  INSTALL_GUIDE.md    가이드 본문(원본 툴의 가이드를 이 사이트에 맞게 고친 사본)
+  js/app.js           화면 동작: 선택, 위치 조정, 구성, 미리보기, 내보내기, 저장
+  js/sim.js           CAML 근사 렌더러(자이로 프로젝트 tools/sim_caml.py 이식). 캐릭터 미리보기에 쓴다
+  js/caml.js          CAML 작성기와 구성 → 문서 조립(build.py Doc, make_tendies.py Dev·lens·assemble 이식)
+  js/tendies.js       포장: 바이너리 plist 작성, iOS 27 식별자 처리(ios27_fix), zip
+  stats.html          제작 통계 대시보드. 키를 아는 사람(사이트 주인)만 숫자를 본다
+  assets/             그림·캐릭터·문구 레이어·템플릿. git에는 넣지 않는다(아래)
+functions/            Cloudflare Pages Functions. 사이트에서 서버가 하는 일은 이것뿐이다
+  api/made.js         POST /api/made: 내려받을 때 고른 그림·기종을 횟수로 센다
+  api/stats.js        GET /api/stats: 대시보드에 줄 합계. x-stats-key 헤더가 STATS_KEY와 같아야 한다
+wrangler.toml         Pages 설정: site/ 를 올리고, 횟수를 담는 D1(DB)을 묶는다
+tools/
+  extract_assets.py   site/assets 를 다시 뽑는다
+  sync_guide.py       원본 툴의 적용 가이드를 가져와 사이트에 맞게 고친다
+  serve.py            로컬 정적 서버(+ 확인용 파일 받기)
+  compare_tendies.py  사이트가 만든 .tendies 를 파이썬 결과와 비교
+```
+
+캐릭터 장면(잠금화면의 기울기판, 밀어 올릴 때의 컷인)은 캐릭터마다 구도 계산이 달라서 자바스크립트로 다시 계산하지 않는다. `extract_assets.py`가 파이썬 코드(`make_tendies.tilt`, `make_tendies.cutin`)를 빈 문서에 돌려 나온 레이어와 바인딩을 `assets/char/<id>/<ph|pad>.json`에 담아 두고, 사이트는 레이어 번호만 밀어서 끼운다. 그림 구성(고정·렌티큘러), 문구 레이어, 밀어 올릴 때 그림, AOD는 자바스크립트가 직접 쓴다.
+
+## 데스크톱 프로그램
+
+같은 사이트를 내 컴퓨터에서 띄우고, 웹 페이지가 못 하는 일 하나를 더한다: USB로 연결한 아이폰·아이패드와 이야기하기.
+
+### 받아서 쓰기 (Windows)
+
+1. [Releases](https://github.com/dxsworks/astrae-wallpaper/releases/latest)에서 `AstraeWallpaper.zip`을 받아 압축을 푼다.
+2. 폴더 안의 `AstraeWallpaper.exe`를 연다. 서명이 없는 프로그램이라 처음에는 "Windows의 PC 보호" 창이 뜬다. **추가 정보 → 실행**을 누르면 된다.
+3. 아이폰·아이패드를 케이블로 연결하고 잠금을 푼 뒤, 기기에 뜨는 "이 컴퓨터를 신뢰" 창에서 신뢰를 누른다.
+4. 그림을 골라 구성하고 **배경화면 파일 만들기**를 누르면, 저장한 뒤에 기기에 넣는 단계가 창으로 뜬다. 프로그램이 볼 수 있는 단계(기기, iOS 버전, Erosion 설치, 개발자 모드, Erosion에 넣을 값)는 저절로 체크되고, Impactor와 Erosion은 버튼 하나로 다운로드 폴더에 받는다.
+
+기기 연결에는 Apple의 기기 드라이버가 필요하다. iTunes나 Apple 기기 앱을 깐 적이 없어 기기가 안 보이면 Microsoft Store에서 **Apple 기기** 앱을 설치한다.
+
+### 구조
+
+
+- `desktop/app.py`: `site/`를 127.0.0.1에서 서빙하고 자체 창(pywebview)에 띄운다. `GET /api/device`는 연결된 기기의 기종·iOS 버전(어느 파일이 필요한지), 개발자 모드, Erosion 설치 여부, Erosion Settings에 넣는 저장소 값(PosterBoard·Phone)을 돌려준다. `POST /api/device/send`는 만든 `.tendies`를 기기의 Erosion 폴더에 넣는다.
+- `site/js/device.js`: 위 주소가 있을 때만, 배경화면 파일을 만든 뒤 기기에 넣는 단계를 창으로 띄운다. 공개 사이트에는 그 주소가 없어서 아무것도 안 보인다.
+- `desktop/build.py`: PyInstaller로 `desktop/dist/AstraeWallpaper/`(실행 파일 + 그림)와 그 zip을 만든다. 깨끗한 venv에서 돌린다(파일 머리말).
+
+Impactor 로그인(Apple ID), 기기로 파일 옮기기, Erosion 안에서 누르는 일은 프로그램이 대신하지 못한다. 기기에는 읽기만 한다. Erosion에 직접 써 넣는 방법은 시험해 봤지만 iOS가 Erosion 설정을 예전 값으로 되돌려 버려서 뺐다.
+
+## 로컬에서 띄우기
+
+```
+python tools/serve.py        # http://127.0.0.1:8791/
+```
+
+`site/` 폴더를 아무 정적 서버로 열어도 된다. 파일을 직접 열면(file://) 모듈을 못 불러오니 서버가 하나는 있어야 한다.
+
+## 자산 다시 뽑기
+
+원본은 두 곳이고 둘 다 읽기만 한다.
+
+- 로컬 배경화면 툴 폴더: `input/art_*.webp`, `out/tool/`(config.json, 문구 레이어 `ov_*`·`ova_*`, 썸네일, 캐릭터 이름)
+- 자이로 프로젝트(`C:\project\gyro-wallpaper`): 캐릭터 프레임, 빌드 코드, .tendies 템플릿
+
+```
+python tools/extract_assets.py --tool "<배경화면 툴 폴더>" [--gyro C:\project\gyro-wallpaper] [--only CH10001_SUD ...]
+```
+
+전체는 15분쯤 걸린다. `--only`를 주면 그 캐릭터의 장면만 다시 만든다(그림·템플릿·설정은 매번 새로 쓴다). numpy, scipy, opencv, Pillow가 필요하다(원본 툴과 같다).
+
+원본 툴에서 그림을 더하거나 문구 배치를 바꿨으면 그쪽에서 `python make_new.py overlays`를 먼저 돌린 뒤 이 스크립트를 다시 돌린다. `make_tendies.py`의 조립 방식이 바뀌면 `site/js/caml.js`도 같이 고쳐야 한다. 맞게 고쳤는지는 아래 비교로 본다.
+
+지금 크기(2026-12-10): 475개 파일, 108MB. 그림 38MB, 캐릭터 18명 64MB, 문구 레이어 3MB. 가장 큰 파일은 `art/map.webp` 9.3MB다. 캐릭터 그림은 원본 PNG(캐릭터당 약 21MB)를 WebP 품질 92로 줄였고, 내보낼 때 브라우저가 다시 PNG로 바꿔 넣는다.
+
+## 제작 통계
+
+방문자가 PNG나 배경화면 파일을 내려받으면 `site/js/app.js`의 `count()`가 `/api/made`로 고른 것만 보낸다: 종류(PNG, iOS 27, iOS 26 이하), 기기와 기종, 칸마다 넣은 그림·캐릭터 id, 그리고 조합 전체(잠금화면 다섯 칸의 순서, 밀어 올릴 때, 꺼진 화면, 제목·문구 넣기). 서버는 D1의 `made` 표(그림별)와 `combo` 표(조합별)에 날짜별 횟수만 더한다. 위치·확대는 보내지 않는다. 주소(IP), 브라우저, 쿠키, 개별 기록은 남기지 않아서 누가 만들었는지는 알 수 없다. 표는 첫 요청 때 저절로 만들어진다.
+
+- 대시보드: `/stats.html`. 기간(7일·30일·90일·전체), 만든 횟수, 날짜별 추이, 많이 쓴 그림·캐릭터(어느 칸에 넣었는지), 기종, 내보낸 조합(같은 조합은 한 줄, 파일 종류와 기종은 그 안에 나눠 보인다. 많은 순 200개까지).
+- 숫자는 주인만 본다. `/api/stats`는 요청의 `x-stats-key`가 Cloudflare에 넣어 둔 비밀 값 `STATS_KEY`와 같을 때만 답하고, 비밀 값이 없으면 아무에게도 답하지 않는다. 대시보드에서 키를 한 번 넣으면 그 브라우저에 저장되고, 오른쪽 위 잠그기로 지운다. 페이지 자체(`stats.html`)는 공개 파일이지만 키 없이는 입력칸만 보인다.
+- 키 정하기와 바꾸기: `npx wrangler pages secret put STATS_KEY --project-name astrae-wallpaper` 를 실행하고 값을 직접 입력한다(채팅이나 파일에 적지 않는다). 바꾸면 다음 배포부터 새 키가 쓰인다.
+- `/api/made`는 같은 사이트에서 온 요청만 받고 값의 모양만 검사한다. 누군가 일부러 숫자를 부풀릴 수는 있다. 대시보드는 `config.json`에 없는 id를 버린다.
+- 로컬에서 보기: `.dev.vars.example`을 `.dev.vars`로 복사해 아무 테스트 키나 적고(git에 안 올라간다) `npx wrangler pages dev --port 8792` 후 http://127.0.0.1:8792/stats.html. 로컬 D1(`.wrangler/`)을 쓰고 실제 숫자와는 무관하다. `wrangler.toml`의 빈 `[vars]` 표는 지우지 않는다: 없으면 wrangler 4.173의 `pages dev`가 `.dev.vars` 값을 함수에 넘기지 않는다. `tools/serve.py`로 띄우면 함수가 없어서 통계는 나오지 않고, 내보내기는 그대로 된다.
+- 숫자 지우기: `npx wrangler d1 execute astrae-wallpaper-stats --remote --command "DELETE FROM made; DELETE FROM combo"`
+
+## 적용 가이드 다시 가져오기
+
+가이드 원문은 로컬 툴 폴더의 `INSTALL_GUIDE.md`와 `guide.html`이다. 원문이 바뀌면 아래를 다시 돌린다.
+
+```
+python tools/sync_guide.py --tool "<배경화면 툴 폴더>"
+```
+
+로컬 툴 기준으로 적힌 곳(2-2·2-3장의 파일 만들기, 5장의 그림 한 장 만들기, 출력 폴더 이름)만 이 사이트의 방식으로 바꾸고 나머지는 원문 그대로 둔다. 바꿔 넣는 글은 스크립트 안에 있다. 원문에 로컬 전용 내용이 새로 생기면 스크립트가 멈추고 그 줄을 알려 준다.
+
+## 확인: 파이썬 결과와 비교
+
+사이트에서 구성을 만든 뒤 개발자 도구 콘솔에서 파일과 구성을 `out/`으로 보낸다(`tools/serve.py`로 띄웠을 때만 된다).
+
+```js
+const out = await astrae.build('ios27')        // 또는 'ios26'
+await fetch('/_out/a.tendies', { method: 'POST', body: out.blob })
+await fetch('/_out/a.json', { method: 'POST', body: JSON.stringify(astrae.layout()) })
+```
+
+```
+python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.tendies --layout out/a.json
+```
+
+세 가지를 본다. 파이썬 쪽 결과는 임시 폴더에 만들고, 원본 폴더에는 아무것도 쓰지 않는다.
+
+1. 포장: 사이트의 main.caml과 PNG를 `build.py`의 포장 코드에 그대로 넣었을 때 zip 안 모든 파일이 바이트까지 같은가
+2. 문서: 같은 구성으로 `make_tendies.assemble()`을 돌렸을 때 main.caml 글자가 같은가
+3. 그림: 자산 이름과 픽셀 크기가 같은가, 픽셀 평균 차이는 얼마인가
+
+2026-12-11, 원본 툴의 새 렌티큘러(가는 줄무늬 띠가 쓸고 지나가는 방식, `RANGE`·`SWEEP`·`BAND`)와 홈 화면 칸을 옮긴 뒤 세 구성으로 돌렸고 전부 통과했다(main.caml 글자 동일, 포장 파일 바이트 일치, 그림 평균 차이 최대 1.87).
+
+- 아이폰 iOS 27: 그림 3장 렌티큘러 + 밀기 그림 + 홈 그림 + AOD 그림, 문구 포함
+- 아이패드 iOS 26: 그림 5장 렌티큘러 + 밀기 캐릭터 + 홈 그림, 문구 포함
+- 아이폰 iOS 27: 캐릭터 혼자 + 밀기 캐릭터 + AOD 캐릭터 + 홈 그림, 문구 없음
+
+렌티큘러 상수는 `extract_assets.py`가 `make_tendies.py`에서 읽어 `assets/config.json`에 넣는다(`range`, `sweep`, `band`, `home_at`, `fade_in`).
+
+| 구성 | 파일 | main.caml | 그림 평균 차이(0~255) |
+|---|---|---|---|
+| 아이폰 iOS 27: 그림 3장 렌티큘러 + 밀기 그림 + AOD 그림(문구 포함) | 149개 일치 | 동일(레이어 528) | 최대 1.74 |
+| 아이폰 iOS 27: 캐릭터 혼자 + 밀기 캐릭터 + AOD 캐릭터 | 96개 일치 | 동일(594) | 최대 1.19 |
+| 아이패드 iOS 26: 그림 3장(-2·0·+2) + 밀기 캐릭터 + 문구 | 164개 일치 | 동일(590) | 최대 1.75 |
+| 아이패드 iOS 27: 캐릭터 혼자 + 밀기 그림 + AOD 그림, 문구 끔 | 107개 일치 | 동일(730) | 최대 1.12 |
+
+## 원본 툴과 다른 점
+
+- AI 업스케일이 없다. 원본보다 큰 화면에 넣는 그림은 브라우저가 그냥 늘린다. 1184×832짜리 그림을 아이폰에 넣으면 약 3배 확대라 흐리다. 작은 그림을 미리 업스케일해서 `input/`에 넣어 두면 사이트 쪽은 고칠 것이 없다.
+- 캐릭터 그림이 WebP(품질 92)를 거친다. 파이썬 결과와 평균 1 안팎 차이가 난다.
+- 브라우저의 PNG 인코더가 덜 줄여서 .tendies가 파이썬보다 20~40% 크다(예: 16.6MB 대 11.9MB).
+- 문구 색을 자동으로 고르는 그림(지도)에서, 파이썬은 밝기를 흐리게 한 뒤 판정하고 사이트는 픽셀마다 판정한다.
+- 미리보기의 잠금화면 문구는 파일과 똑같이 흰 글자 레이어로 그린다. 원본 `tool.html`은 미리보기에서 지도 그림에 남색 글자를 보여 주지만 실제 파일은 흰 글자다. 사이트는 파일 쪽에 맞췄다. 그림 한 장을 PNG로 받을 때와 AOD 그림에는 자동 색이 들어간다.
+- 캐릭터 미리보기를 미리 만든 그림 7장이 아니라 실제 장면(CAML)을 그려서 보여 준다. 잠금화면에 캐릭터를 두고 기울이면 파일과 같은 띠·글자 움직임이 나온다.
+- 저장 버튼이 없다. 바꿀 때마다 저장된다.
+
+## 남은 것, 확인하지 못한 것
+
+- **실기기 적용은 확인하지 못했다.** 이 사이트가 만든 파일도, 비교 대상인 파이썬 결과도 Erosion·Nugget으로 실제 기기에 넣어 본 기록이 없다(자이로 프로젝트 README에도 실기기 미확인으로 적혀 있다). 확인한 것은 파이썬 결과와 구조가 같다는 것까지다.
+- Chromium에서만 확인했다. Safari와 Firefox는 돌려 보지 않았다. `CompressionStream('deflate-raw')`가 없는 브라우저에서는 zip을 압축 없이 담는다(파일은 유효하다).
+- 휴대폰 화면에서 배치는 맞췄지만 손가락 두 개로 확대하는 동작은 없다. 확대는 슬라이더로 한다.
+- 아이패드는 가로 화면만 미리본다.
+- 캐릭터 한 명을 고르면 그림 10장쯤(1.5MB)을 받고, 풀면 100MB쯤 메모리를 쓴다. 화면이나 구성에 없는 캐릭터는 바로 버린다.
+
+## 배포
+
+2026-12-11에 Cloudflare Pages에 올렸다. 주소는 https://astrae-wallpaper.pages.dev 이고, 서브도메인은 붙이지 않았다(dxsworks.com DNS는 건드리지 않았다). 계정은 Gmail로 가입한 Cloudflare 계정이다.
+
+다시 올리기(이 PC에서, 자산이 `site/assets`에 있어야 한다):
+
+```
+npx wrangler pages deploy --project-name astrae-wallpaper --branch main
+```
+
+올릴 폴더(`site`)와 D1 묶음은 `wrangler.toml`에서 읽고, `functions/`도 같이 올라간다. 2026-12-11에 통계를 켰다(D1 `astrae-wallpaper-stats`, APAC). 처음 켤 때 한 번 한 일: D1 권한을 더해 로그인하고(`npx wrangler login --scopes account:read user:read pages:write d1:write`), `npx wrangler d1 create astrae-wallpaper-stats`가 알려 주는 id를 `wrangler.toml`의 `database_id`에 적고, 위의 `pages secret put STATS_KEY`로 키를 정한다. 이걸 하기 전에는 위 명령으로 올리지 않는다(D1이 없어 기록이 실패한다).
+
+처음 한 번 한 일과 알아 둘 점:
+
+- 로그인은 Pages 권한만 줬다: `npx wrangler login --scopes account:read user:read pages:write`. 기본 로그인은 결제·DNS·Workers 권한까지 달라고 한다. 다른 기기에서 올릴 때도 이렇게 로그인한다.
+- 지금 wrangler는 Pages 프로젝트를 만들 때 Workers로 넘기려 하고, Pages 권한만으로는 실패한다. 그래서 프로젝트는 `npx wrangler pages project create astrae-wallpaper --production-branch main --force`로 만들었다. 이미 만들어졌으니 앞으로는 `--force`가 필요 없다.
+- 그때 wrangler가 `wrangler.jsonc`를 만들고 `.gitignore`를 고쳤는데, 되돌리고 `.wrangler/`만 무시 목록에 넣었다.
+- 서브도메인을 붙이려면: 대시보드 → Workers & Pages → astrae-wallpaper → Custom domains. 도메인이 같은 Cloudflare 계정에 있어야 CNAME이 자동으로 생긴다.
+- Pages 한도는 파일 2만 개, 파일 하나에 25MiB다. 지금은 482개, 최대 9.3MB다.
+
+### git과 자산
+
+`site/assets/`는 `.gitignore`에 넣어 두었다. 108MB의 그림이 저장소 기록에 남으면 저장소를 공개했을 때 내리기가 어려워지기 때문이다. 자산은 이 PC에서 `extract_assets.py`로 다시 만들 수 있다. 다른 기기에서도 배포하려면 `.gitignore`에서 그 줄을 빼고 비공개 저장소에 올리면 된다(파일 하나가 100MB를 넘지 않아 GitHub 제한에는 걸리지 않는다).
+
+## 내리는 법
+
+- 전부 내리기: Cloudflare 대시보드에서 Custom domain을 지우고 Pages 프로젝트를 삭제한다. 바로 반영된다.
+- 그림 하나만 내리기: `site/assets/config.json`의 `arts`(캐릭터는 `chars`)에서 그 항목을 지우고 해당 파일(`art/<id>.webp`, `thumb/<id>.jpg`, `char/<id>/`)을 지운 뒤 다시 올린다. 원본 툴에서 지우고 `extract_assets.py`를 다시 돌려도 된다.

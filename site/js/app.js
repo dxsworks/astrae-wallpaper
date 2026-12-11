@@ -401,7 +401,7 @@ $('tendies').onclick = () => working(async () => {
 });
 
 new ResizeObserver(() => document.documentElement.style.setProperty('--top', $('topbar').offsetHeight + 'px')).observe($('topbar'));
-// for checking the result against the Python tool (README "확인"): the assembled file, its layout, a rendering of its CAML
+// for checking the result against the Python tool (DEVELOP.md "확인"): the assembled file, its layout, a rendering of its CAML
 window.astrae = {
   build, picture, layout: () => JSON.parse(localStorage.getItem(KEY)),
   simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas

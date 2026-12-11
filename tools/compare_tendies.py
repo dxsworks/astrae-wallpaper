@@ -2,7 +2,7 @@
 
     python tools/compare_tendies.py --tool <wallpaper tool folder> --js out/astrae_iphone.tendies --layout out/layout.json
 
---js and --layout come from the page (see README "확인"): window.astrae.build() and window.astrae.layout().
+--js and --layout come from the page (see DEVELOP.md "확인"): window.astrae.build() and window.astrae.layout().
 Nothing is written into the tool folder or the gyro project; the Python reference is built in a temporary folder.
 
 Three checks:
