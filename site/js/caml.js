@@ -1,5 +1,5 @@
 // CAML writer and the composition -> one wallpaper document.
-// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, lens, assemble); the lock-screen switch is a crossfade here.
+// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, lens, assemble); the lock-screen switch is a soft sweep here.
 // Numbers are formatted the way Python does, so the same composition gives the same main.caml text.
 const COMMON = 'allowsEdgeAntialiasing="1" allowsGroupOpacity="1" contentsFormat="RGBA8" cornerCurve="circular"';
 
@@ -155,17 +155,40 @@ export function bounds(pos, cfg) {
   return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), cfg.sweep * wd];
 }
 
-// Crossfade: the leftmost entry as the base, every next one above it, fading in over the switch span with the tilt
+// Soft sweep: the leftmost entry as the base; every next one comes in from the right edge behind a soft edge (clear ->
+// solid over bw) while the tilt goes over the switch span. A window carries it: the window moves with the tilt, the
+// picture inside moves back by as much, so it stays put on screen (make_tendies.py's striped sweep, a gradient for the stripes).
 export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   const kids = [d.layer('Lens 0', W, H, W / 2, H / 2, { img: d.asset('lens_0.png', png(frames[0])) })];
-  const [bs, S] = bounds(pos, cfg), u = t => (t + 1) / 2;            // gyro values are set at tilt -1 and +1
+  if (frames.length === 1) return kids;
+  const bw = SOFT * cfg.band * W, edge = d.asset('lens_edge.png', png(softEdge()));
+  const [bs, S] = bounds(pos, cfg), m = (W + bw) / S;                // window speed, pt per unit tilt
   bs.forEach((b, j) => {
-    const nm = `Lens ${j + 1}`;
-    d.gyro(nm, 'x', 'opacity', ...ramp(u(b - S / 2), u(b + S / 2)), 'Background');
-    kids.push(d.layer(nm, W, H, W / 2, H / 2, { opacity: 0, img: d.asset(`lens_${j + 1}.png`, png(frames[j + 1])) }));
+    const t1 = b - S / 2;                                              // the edge enters at the right side at this tilt
+    const x0 = W + m * t1;                                             // left side of the window at tilt 0
+    const ws = m * (1 - t1);                                           // solid part: still covers the canvas at tilt +1
+    const nm = `Lens ${j + 1}`, img = d.asset(`lens_${j + 1}.png`, png(frames[j + 1]));
+    const win = (tag, left, width) => {                                // a clip window at `left` inside the holder; picture fixed on screen
+      const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
+        children: [d.layer(`${nm} ${tag} Picture`, W, H, W / 2, H / 2, { img })] });
+      d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
+      return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, children: [inner] });
+    };
+    const mask = d.layer(`${nm} Edge`, bw, H, bw / 2, H / 2, { img: edge });          // a layer's mask sits in its own element
+    const soft = win('Soft', 0, bw).replace('<sublayers>', () => `<mask>${mask}</mask><sublayers>`);
+    const outer = d.layer(`${nm} Out`, bw + ws, H, x0 + (bw + ws) / 2, H / 2, { kind: 'CATransformLayer',
+      children: [soft, win('Solid', bw, ws)] });
+    d.gyro(`${nm} Out`, 'x', 'transform.translation.x', m, -m, 'Background');
+    kids.push(outer);
   });
   return kids;
+}
+export const SOFT = 1.6;            // soft edge width = SOFT * cfg.band * screen width (tilt-drafts.html "부드러운 쓸기")
+function softEdge() {               // alpha 0 -> 1 left to right, stretched over the edge
+  const c = canvas(256, 4), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 256, 4);
+  return c;
 }
 
 const isCh = k => k.startsWith('ch:');

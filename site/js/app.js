@@ -1,6 +1,6 @@
 // The screen: choose pictures / characters, place them, compose lock / swipe-up / home / AOD, preview, export.
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
-import { Dev, assemble, canvas, png } from './caml.js';
+import { Dev, assemble, canvas, png, SOFT } from './caml.js';
 import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
 
@@ -294,10 +294,18 @@ function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right
   if (!n) return isCh(cur()) ? (flat(V, C(cur()), true), cutin(V, C(cur()), CH_OPEN)) : still(V, cur());
   if (n === 1) return isCh(F[0].k) ? tilted(V, C(F[0].k), t * cfg.range) : still(V, F[0].k);    // a character: eyes closed at rest, tilting opens them, then the cut-in (done by cfg.range, the slider's end)
   // same switch points and span as caml.js bounds() / lens(), so this is what the wallpaper file does: the next entry
-  // fades in over the switch. The slider's two ends stand for the tilt that reaches the outermost picture.
+  // sweeps in from the right behind a soft edge. The slider's two ends stand for the tilt that reaches the outermost picture.
   const wd = 2 / (2 * Math.max(...F.map(f => Math.abs(f.p)), 1) + 1), S = cfg.sweep * wd, B = F.slice(1).map((f, j) => (F[j].p + f.p) / 2 * wd);
   still(V, F[0].k);
-  B.forEach((b, j) => { const a = Math.min(Math.max((t - b + S / 2) / S, 0), 1); if (a > 0) still(V, F[j + 1].k, false, a); });
+  const bw = SOFT * cfg.band * V.w;
+  B.forEach((b, j) => {
+    const a = Math.min(Math.max((t - b + S / 2) / S, 0), 1);
+    if (a >= 1) return still(V, F[j + 1].k);
+    if (!a) return;
+    const o = view(canvas(V.w, V.h)), x0 = V.w - a * (V.w + bw), g = o.ctx.createLinearGradient(x0, 0, x0 + bw, 0);
+    still(o, F[j + 1].k); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
+    o.ctx.globalCompositeOperation = 'destination-in'; o.ctx.fillStyle = g; o.ctx.fillRect(0, 0, V.w, V.h); ctx.drawImage(o.ctx.canvas, 0, 0);
+  });
 }
 // S = { playing, aodView, p: swipe / cut-in progress, tilt, grid, chrome, preview: on the screen, not an export }
 function paint(V, S) {
