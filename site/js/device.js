@@ -34,7 +34,7 @@ const copy = (label, v) => v ? `<div class="dv-val"><span>${label}</span><code>$
 
 // installing Erosion: one button and the program fetches Impactor and Erosion's .ipa (api/tools) into the Downloads
 // folder; the links are the way out when that fails
-const HOW = 'Impactor를 열어 Apple ID로 로그인하고, Erosion .ipa를 창에 끌어다 놓아요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.';
+const HOW = 'Impactor를 열고 Erosion .ipa를 창에 끌어다 놓은 뒤, 뜨는 창에서 Apple ID로 로그인해요. 이어서 기기의 설정 → 일반 → VPN 및 기기 관리에서 신뢰를 눌러요.';
 function getting() {
   const t = tools ? [tools.impactor, tools.erosion] : [], pct = x => x.size ? Math.round(100 * (x.done || 0) / x.size) + '%' : '준비 중';
   if (t.some(x => x.state === 'error'))

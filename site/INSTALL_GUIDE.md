@@ -62,7 +62,7 @@ Erosion은 배경화면을 넣어 주는 앱이에요. App Store에 없어서 **
    - [Impactor 받기](https://github.com/khcrysalis/Impactor/releases/latest): 윈도우는 `Impactor-windows-x86_64-portable.exe`. 설치 없이 바로 열리는 파일이에요.
    - [Erosion 받기](https://github.com/jailbreakdotparty/Erosion/releases/latest): **최신** `.ipa` 하나. 예전에 받은 0.3.1은 쓰지 마세요.
 2. 기기를 USB로 연결하고 **이 컴퓨터를 신뢰**를 눌러요. 윈도우에 iTunes나 Apple Devices 앱이 있어야 해요.
-3. **Impactor**를 열어 Apple ID로 로그인하고, 받은 `.ipa`를 창에 끌어다 놓아요.
+3. **Impactor**를 열고 받은 `.ipa`를 창에 끌어다 놓아요. 그다음 뜨는 창에서 Apple ID로 로그인해요.
 4. 기기에서 **설정 → 일반 → VPN 및 기기 관리 → 내 Apple ID → 신뢰**를 눌러요.
    ![VPN 및 기기 관리에서 신뢰](guide/trust.png)
 5. **설정 → 개인정보 보호 및 보안 → 개발자 모드**를 켜요. 재시작 뒤 뜨는 창에서 **켜기**까지 눌러요.
@@ -77,6 +77,7 @@ Erosion은 배경화면을 넣어 주는 앱이에요. App Store에 없어서 **
 | "신뢰하지 않는 개발자"가 떠요 | 정상이에요. 4번대로 신뢰를 눌러요. 이때 인터넷이 연결돼 있어야 해요 |
 | 설정에 "개발자 모드"가 없어요 | 4번(신뢰)을 먼저 하고 Erosion 아이콘을 한 번 눌러 본 뒤, 설정을 다시 열어요 |
 | 개발자 모드를 켰는데 앱이 안 열려요 | 재시작 뒤 뜨는 창에서 **켜기**까지 눌러야 켜져요 |
+| Impactor에 로그인하는 곳이 없어요 | `.ipa`를 먼저 끌어다 놓으면 로그인 창이 떠요 |
 | Impactor 창이 안 보여요 | 작업 표시줄 오른쪽 트레이에 숨어 있어요 |
 | Impactor에 기기가 안 떠요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌렀는지 봐요. 케이블을 다시 꽂아요 |
 | 설치됐는지 모르겠어요 | 컴퓨터에서는 알 수 없어요. 기기 홈 화면에 Erosion 아이콘이 생겼는지 봐요 |
