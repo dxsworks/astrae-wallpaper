@@ -139,7 +139,7 @@ python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.te
 npx wrangler pages deploy --project-name astrae-wallpaper --branch main
 ```
 
-올릴 폴더(`site`)와 D1 묶음은 `wrangler.toml`에서 읽고, `functions/`도 같이 올라간다. 통계를 처음 켤 때 한 번 할 일: D1 권한을 더해 로그인하고(`npx wrangler login --scopes account:read user:read pages:write d1:write`), `npx wrangler d1 create astrae-wallpaper-stats`가 알려 주는 id를 `wrangler.toml`의 `database_id`에 적고, 위의 `pages secret put STATS_KEY`로 키를 정한다. 이걸 하기 전에는 위 명령으로 올리지 않는다(D1이 없어 기록이 실패한다).
+올릴 폴더(`site`)와 D1 묶음은 `wrangler.toml`에서 읽고, `functions/`도 같이 올라간다. 2026-12-11에 통계를 켰다(D1 `astrae-wallpaper-stats`, APAC). 처음 켤 때 한 번 한 일: D1 권한을 더해 로그인하고(`npx wrangler login --scopes account:read user:read pages:write d1:write`), `npx wrangler d1 create astrae-wallpaper-stats`가 알려 주는 id를 `wrangler.toml`의 `database_id`에 적고, 위의 `pages secret put STATS_KEY`로 키를 정한다. 이걸 하기 전에는 위 명령으로 올리지 않는다(D1이 없어 기록이 실패한다).
 
 처음 한 번 한 일과 알아 둘 점:
 
