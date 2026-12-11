@@ -40,11 +40,23 @@ tools/
 
 같은 사이트를 내 컴퓨터에서 띄우고, 웹 페이지가 못 하는 일 하나를 더한다: USB로 연결한 아이폰·아이패드와 이야기하기.
 
+### 받아서 쓰기 (Windows)
+
+1. [Releases](../../releases/latest)에서 `AstraeWallpaper.zip`을 받아 압축을 푼다.
+2. 폴더 안의 `AstraeWallpaper.exe`를 연다. 서명이 없는 프로그램이라 처음에는 "Windows의 PC 보호" 창이 뜬다. **추가 정보 → 실행**을 누르면 된다.
+3. 아이폰·아이패드를 케이블로 연결하고 잠금을 푼 뒤, 기기에 뜨는 "이 컴퓨터를 신뢰" 창에서 신뢰를 누른다.
+4. 그림을 골라 구성하고 **배경화면 파일 만들기**를 누르면, 저장한 뒤에 기기에 넣는 단계가 창으로 뜬다. 프로그램이 볼 수 있는 단계(기기, iOS 버전, Erosion 설치, 개발자 모드, Erosion에 넣을 값)는 저절로 체크되고, Impactor와 Erosion은 버튼 하나로 다운로드 폴더에 받는다.
+
+기기 연결에는 Apple의 기기 드라이버가 필요하다. iTunes나 Apple 기기 앱을 깐 적이 없어 기기가 안 보이면 Microsoft Store에서 **Apple 기기** 앱을 설치한다.
+
+### 구조
+
+
 - `desktop/app.py`: `site/`를 127.0.0.1에서 서빙하고 자체 창(pywebview)에 띄운다. `GET /api/device`는 연결된 기기의 기종·iOS 버전(어느 파일이 필요한지), 개발자 모드, Erosion 설치 여부, Erosion Settings에 넣는 저장소 값(PosterBoard·Phone)을 돌려준다. `POST /api/device/send`는 만든 `.tendies`를 기기의 Erosion 폴더에 넣는다.
-- `site/js/device.js`: 위 주소가 있을 때만 화면에 기기 패널을 그린다. 공개 사이트에는 그 주소가 없어서 아무것도 안 보인다.
+- `site/js/device.js`: 위 주소가 있을 때만, 배경화면 파일을 만든 뒤 기기에 넣는 단계를 창으로 띄운다. 공개 사이트에는 그 주소가 없어서 아무것도 안 보인다.
 - `desktop/build.py`: PyInstaller로 `desktop/dist/AstraeWallpaper/`(실행 파일 + 그림)와 그 zip을 만든다. 깨끗한 venv에서 돌린다(파일 머리말).
 
-Erosion 설치(Apple ID 로그인)와 Erosion 안에서 누르는 일은 프로그램이 대신하지 못한다.
+Impactor 로그인(Apple ID), 기기로 파일 옮기기, Erosion 안에서 누르는 일은 프로그램이 대신하지 못한다. 기기에는 읽기만 한다. Erosion에 직접 써 넣는 방법은 시험해 봤지만 iOS가 Erosion 설정을 예전 값으로 되돌려 버려서 뺐다.
 
 ## 로컬에서 띄우기
 
