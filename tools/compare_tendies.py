@@ -103,7 +103,7 @@ if __name__ == '__main__':
     work = tempfile.mkdtemp(prefix='astrae_ref_')
     cache = None
     try:
-        keys = {k for k in [*layout['lenticular'][target], layout['unlock'][target], layout['aod'][target]] if k and not k.startswith('ch:')}
+        keys = {k for k in [*layout['lenticular'][target], layout['unlock'][target], layout['aod'][target], layout.get('home', {}).get(target)] if k and not k.startswith('ch:')}
         os.makedirs(f'{work}/input'); os.makedirs(f'{work}/out/tool')
         for k in keys:
             shutil.copy(f'{tool}/input/art_{k}.webp', f'{work}/input')

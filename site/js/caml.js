@@ -1,11 +1,10 @@
 // CAML writer and the composition -> one wallpaper document.
-// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, lens, assemble).
+// Ports of gyro-wallpaper/build.py (Doc) and the local tool's make_tendies.py (Dev, bounds, comb, lens, assemble).
 // Numbers are formatted the way Python does, so the same composition gives the same main.caml text.
 const COMMON = 'allowsEdgeAntialiasing="1" allowsGroupOpacity="1" contentsFormat="RGBA8" cornerCurve="circular"';
 
 // Python's round(): ties go to the even neighbour
 export const pyRound = x => { const r = Math.round(x); return r - x === 0.5 && r % 2 ? r - 1 : r; };
-const round3 = x => Number(x.toFixed(3));
 
 // Python's f"{v:g}"
 export function g(v) {
@@ -145,36 +144,60 @@ export class Dev {
   }
 }
 
-// Tilt values (-1 left .. +1 right) where the lock screen switches from one filled position to the next, and the
-// tilt span of one switch. Each position owns an equal stretch around its own place, so the centre is what you see at rest.
-export function bounds(pos) {
-  const wd = 2 / (2 * Math.max(...pos.map(Math.abs), 1) + 1);
-  return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), Math.min(0.2, 0.375 * wd)];
+// opacity that is 0 at u <= u0 and 1 at u >= u1, as the two values iOS interpolates between (u = 0, u = 1): build_erin.ramp
+export function ramp(u0, u1) { const a = 1 / (u1 - u0); return [-a * u0, a * (1 - u0)]; }
+
+// Tilt values (-1 left .. +1 right) where the lock screen switches from one filled position to the next, and the tilt
+// span of one switch. Each position owns an equal stretch around its own place, so the centre (0) is what you see at
+// rest, and the outermost one is reached at about cfg.range.
+export function bounds(pos, cfg) {
+  const wd = 2 * cfg.range / (2 * Math.max(...pos.map(Math.abs), 1) + 1);
+  return [pos.slice(1).map((b, i) => (pos[i] + b) / 2 * wd), cfg.sweep * wd];
 }
 
-// Leftmost entry as the base; the others as strips that never move on screen while their clip windows do
-export function lens(d, dev, frames, pos, strips) {
-  const { W, H, px } = dev, n = frames.length;
+// Mask of the sweeping band (alpha only): fine vertical lines, q wide, that grow from nothing on the left to solid on
+// the right over a faint ramp, so old and new picture interlace like under a lenticular lens (make_tendies.comb)
+export function comb(band, q, h, px = 4) {
+  const w = pyRound(band * px), Q = q * px, c = canvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h);
+  for (let i = 0; i < w; i++) {
+    const mid = (Math.floor(i / Q) + 0.5) * Q / w;                   // centre of this line, 0..1 across the band
+    const a = i % Q >= Q * (1 - mid) ? 255 : pyRound(140 * i / w);
+    for (let y = 0; y < h; y++) im.data[(y * w + i) * 4 + 3] = a;
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+
+function half(im) { const c = canvas(Math.floor(im.width / 2), Math.floor(im.height / 2)); ctx2d(c).drawImage(im, 0, 0, c.width, c.height); return c; }
+
+// Leftmost entry as the base. Every next one stays put on screen behind two clip windows that slide in from the right
+// with tilt (outer holder +x, inner holders -x): a narrow band masked into fine lines, then a plain window that keeps
+// the picture covered up to tilt +1 (make_tendies.lens)
+export function lens(d, dev, frames, pos, cfg) {
+  const { W, H } = dev;
   const kids = [d.layer('Lens 0', W, H, W / 2, H / 2, { img: d.asset('lens_0.png', png(frames[0])) })];
-  if (n === 1) return kids;
-  const w = Math.max(dev.phone ? 6 : 16, Math.ceil(W * (n - 1) / strips));
-  const [bs, S] = bounds(pos), m = w / S;                        // window speed, pt per unit tilt
+  if (frames.length === 1) return kids;
+  const band = pyRound(cfg.band * W), q = Math.max(2, pyRound(W / 344));
+  const linesImg = d.asset('lens_comb.png', png(comb(band, q, 8)));
+  const [bs, S] = bounds(pos, cfg), m = (W + band) / S;              // window speed, pt per unit tilt
   bs.forEach((b, j) => {
-    const t1 = b - S / 2, ww = m * (1 - t1);                     // wide enough to keep full cover up to tilt +1
-    const dt = t => w - m * (t - t1), d0 = dt(0);                // window's left edge relative to its strip
-    for (let i = 0; i < Math.ceil(W / w); i++) {
-      const x0 = i * w, sw = Math.min(w, W - x0), f = frames[j + 1];
-      const sl = d.asset(`lens_${j + 1}_${String(i).padStart(3, '0')}.png`, png(crop(f, pyRound(x0 * px), 0, pyRound((x0 + sw) * px), f.height)));
-      const nm = `Lens ${j + 1} ${i}`;
-      const slice = d.layer(`${nm} Slice`, sw, H, sw / 2, H / 2, { img: sl });
-      const inner = d.layer(`${nm} In`, sw, H, -d0 + sw / 2, H / 2, { kind: 'CATransformLayer', children: [slice] });
-      const win = d.layer(`${nm} Win`, ww, H, ww / 2, H / 2, { clip: true, children: [inner] });
-      const outer = d.layer(`${nm} Out`, ww, H, x0 + d0 + ww / 2, H / 2, { kind: 'CATransformLayer', children: [win] });
-      const lo = round3(dt(-1) - d0), hi = round3(dt(1) - d0);
-      d.gyro(`${nm} Out`, 'x', 'transform.translation.x', lo, hi, 'Background');
-      d.gyro(`${nm} In`, 'x', 'transform.translation.x', -lo, -hi, 'Background');
-      kids.push(outer);
-    }
+    const t1 = b - S / 2;                                              // the band enters at the right edge at this tilt
+    const x0 = W + m * t1;                                             // left edge of the band at tilt 0
+    const ws = m * (1 - t1);                                           // plain window: still covers the canvas at tilt +1
+    const nm = `Lens ${j + 1}`, f = frames[j + 1];
+    const full = d.asset(`lens_${j + 1}.png`, png(f)), soft = d.asset(`lens_${j + 1}_band.png`, png(half(f)));
+    const win = (tag, left, width, img) => {                          // a clip window at `left` inside the holder; picture fixed on screen
+      const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
+        children: [d.layer(`${nm} ${tag} Picture`, W, H, W / 2, H / 2, { img })] });
+      d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
+      return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, children: [inner] });
+    };
+    const mask = d.layer(`${nm} Comb`, band, H, band / 2, H / 2, { img: linesImg });     // a layer's mask sits in its own element
+    const lines = win('Band', 0, band, soft).replace('<sublayers>', () => `<mask>${mask}</mask><sublayers>`);
+    const outer = d.layer(`${nm} Out`, band + ws, H, x0 + (band + ws) / 2, H / 2, { kind: 'CATransformLayer',
+      children: [lines, win('Solid', band, ws, full)] });
+    d.gyro(`${nm} Out`, 'x', 'transform.translation.x', m, -m, 'Background');
+    kids.push(outer);
   });
   return kids;
 }
@@ -184,8 +207,9 @@ const isCh = k => k.startsWith('ch:');
 // The composition of one device as one document. One wallpaper, three states:
 //   lock    pictures in up to five positions (one = fixed, several = lenticular), or one character alone (tilt)
 //   unlock  swiping up fades the unlock entry in over the first fade_in of the swipe; a character plays its cut-in
+//   home    optional picture for the home screen: comes in over the last stretch of the swipe (home_at .. 1)
 //   aod     always-on display: one opaque picture shown only in the sleep state
-// src: { cfg, target, model, lock: [{ pos, k }], unlock, aod, text,
+// src: { cfg, target, model, lock: [{ pos, k }], unlock, home, aod, text,
 //        picture(key, withText) -> canvas at the model's size, character(id) -> { j, image(file) }, textPng() -> bytes }
 export async function assemble(src) {
   const { cfg } = src, dev = new Dev(src.target, src.model, cfg), { W, H } = dev, d = new Doc();
@@ -207,16 +231,21 @@ export async function assemble(src) {
   } else {
     const frames = [];
     for (const e of lock) frames.push(await still(e.k));
-    layers = layers.concat(lens(d, dev, frames, lock.map(e => e.pos), cfg.strips));
+    layers = layers.concat(lens(d, dev, frames, lock.map(e => e.pos), cfg));
   }
   if (src.text) layers.push(dev.bandLayer(d, 'Text', d.asset('text.png', src.textPng)));
-  const fade = [-0 / cfg.fade_in, 1 / cfg.fade_in];                     // ramp(0, fade_in): opacity 0 at u = 0, 1 at fade_in
+  const fade = ramp(0, cfg.fade_in);
   if (src.unlock && isCh(src.unlock)) {
     const C = await src.character(src.unlock.slice(3));
     layers = layers.concat(d.splice(C.j.cutin, charBytes(C, C.j.cutin)));
   } else if (src.unlock) {
     layers.push(d.layer('Unlock Picture', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('unlock.png', png(await still(src.unlock))) }));
     d.state('Unlock Picture', 'opacity', fade[0], fade[1], fade[0], 'Background');
+  }
+  if (src.home) {                                                       // pictures only
+    layers.push(d.layer('Home Picture', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('home.png', png(await still(src.home))) }));
+    const [lo, hi] = ramp(cfg.home_at, 1);
+    d.state('Home Picture', 'opacity', lo, hi, lo, 'Background');
   }
   if (src.aod) {
     layers.push(d.layer('AOD', W, H, W / 2, H / 2, { opacity: 0, img: d.asset('aod.png', png(await still(src.aod, true, true))) }));
