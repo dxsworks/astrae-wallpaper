@@ -39,11 +39,13 @@ SWAPS = [                                           # (pattern, replacement): pl
     (r'개인 배경화면으로만 쓰세요\.', '이 사이트는 비영리 팬 제작물이에요. 개인 배경화면으로만 쓰세요.'),
     (r' [^.\n]*(고쳐|추가해) 주세요\.', ' 버전에 따라 화면이 다를 수 있어요.'),
     (r'이 툴의 `ios27` 파일이', '원본 툴의 iOS 27용 파일(이 사이트가 만드는 파일과 구조가 같아요)이'),   # tested before this site
+    (r'^- 캐릭터 컷인이 다 나온 뒤에도[^\n]*\n', ''),          # the local tool's idle motion, not in this site yet
     (r'`ios27`', 'iOS 27용'), (r'`ios26`', 'iOS 26 이하용'),      # the two output folders / files
 ]
+FETCH = '방법 2. 칸이 그대로 비어 있으면 컴퓨터에서 값을 읽어 넣어요. 기기를 연결하고 잠금을 푼 뒤 PowerShell에서 차례로 실행해요.\n\n```powershell\npython -m pip install pymobiledevice3\n```\n\n```powershell\npython -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String \'"Container"\'\n```\n\n나온 줄 끝의 `/Application/` 뒤 36글자를 **PosterBoard** 칸에 그대로 넣어요(대문자와 `-`까지). 메모로 자기에게 보내 붙여 넣으면 틀리지 않아요.\n\n| 증상 | 해결 |\n|---|---|\n| `... is not on PATH` 경고가 나와요 | 무시해도 돼요 |\n| 둘째 줄이 아무것도 안 나와요 | 기기 잠금을 풀고 "이 컴퓨터를 신뢰"를 눌러요 |\n| "one or more tweaks" 문구를 없애고 싶어요 | `com.apple.PosterBoard`를 `com.apple.mobilephone`으로 바꿔 읽은 값을 **Phone** 칸에 넣어요 |\n'     # section 3, way 2: the plain pymobiledevice3 commands (device_setup.py is the local tool's)
 SITE_OWN = {'tool.jpg', 'export.png'}               # pictures of this site's screen, kept in site/guide/
 SKIP = {'tool.jpg', 'export@2x.png'}                # the local tool's screen: not copied
-LOCAL = ('python make', 'tool_server', 'localhost', 'out/', 'arts.json', 'make_new', '`ios2', '내보내기')
+LOCAL = ('device_setup', '툴 폴더', 'python make', 'tool_server', 'localhost', 'out/', 'arts.json', 'make_new', '`ios2', '내보내기')
 
 
 def section(g, n):                                  # start and end of "## n." (up to the next "## ")
@@ -62,8 +64,9 @@ def edit(g, n, pat, rep):                           # one replacement inside sec
 def adapt(g):
     g = edit(g, 2, r'^5\. .*?(?=^<details>)', STEP5)
     g = edit(g, 2, r'^<details><summary>툴에서 막힐 때</summary>.*?^</details>\n', STUCK)
+    g = edit(g, 3, r'^방법 2\. .*?(?=^\n</details>)', FETCH)
     g = edit(g, 5, r'^1\. .*?(?=^2\. )', ONE)
-    for pat, rep in SWAPS: g = re.sub(pat, rep, g)
+    for pat, rep in SWAPS: g = re.sub(pat, rep, g, flags=re.M)
     return g
 
 
