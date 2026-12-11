@@ -181,8 +181,18 @@ async function show() {
   // characters are heavy (each ~100 MB decoded): keep only the ones on screen or in the composition
   const keep = new Set(keys.filter(isCh).map(q => target + chOf(q)));
   for (const q of chars.keys()) if (!keep.has(q)) chars.delete(q);
-  cv.width = Math.round(W * p); cv.height = Math.round(H * p); draw();
+  cv.width = Math.round(W * p); cv.height = Math.round(H * p); realSize(); draw();
 }
+
+// Show each model at its real size next to the others: the biggest of the family fills the space, smaller screens
+// are smaller in the same ratio. Inches = pixels / ppi (iPhone 460, iPad 264, iPad mini 326).
+function realSize() {
+  const inch = k => { const [w, h] = k.split('x').map(Number), d = target === 'iphone' ? 460 : ['2266x1488', '2048x1536'].includes(k) ? 326 : 264; return [w / d, h / d]; };
+  cv.style.width = cv.style.height = '100000px'; const b = cv.getBoundingClientRect();      // the CSS max sizes = the space
+  const s = Math.min(...Object.keys(cfg.models[target]).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
+  const [w, h] = inch(model[target]); cv.style.width = w * s + 'px'; cv.style.height = h * s + 'px';
+}
+addEventListener('resize', () => cfg && realSize());
 
 // same rule as make_new.fit: keep centre and height, force the canvas aspect, stay inside the picture
 function fit(r, id = art) {
