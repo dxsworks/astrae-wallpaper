@@ -69,6 +69,7 @@ function restore() {
     const L = ((j.lenticular || {})[t] || []).map(k => k && known(k) ? k : null);
     if (L.length === 3) lens[t] = L;
     else if (L.length === 5) lens[t] = [L[1] || L[0], L[2], L[3] || L[4]];     // saved with five slots: the inner picture of each side, else the outer
+    lens[t] = lens[t].map((k, i) => i !== 1 && k && (artOf(k) || {}).vt ? null : k);   // moving pictures only in the centre (side ones ran out of memory on an iPhone)
     for (const [o, v] of [[unlock, (j.unlock || {})[t]], [aod, (j.aod || {})[t]], [home, (j.home || {})[t]]]) o[t] = v && known(v) ? v : null;
     if (isCh(home[t])) home[t] = null;
     const T = (j.text || {})[t];
@@ -180,13 +181,14 @@ function marks() {
       if (F.length) return status('캐릭터는 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
       if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 캐릭터가 있어요. 먼저 빼 주세요');
       L[1] = k;
-    } else L[+b.dataset.add] = k;
+    } else if (+b.dataset.add !== 1 && (artOf(k) || {}).vt) return status('일러스트는 잠금화면 가운데 칸과 홈 화면에만 넣을 수 있어요');
+    else L[+b.dataset.add] = k;
     status(''); changed();
   });
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const o = { aod, unlock, home }[b.dataset.role];
     if (!o[target] && o === home && isCh(cur())) return status('홈 화면에는 그림만 넣을 수 있어요');
-    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('일러스트는 밀어 올릴 때 칸에 넣을 수 없어요. 잠금화면과 홈 화면 칸에서 움직여요');
+    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('일러스트는 밀어 올릴 때 칸에 넣을 수 없어요. 잠금화면 가운데 칸과 홈 화면에서 움직여요');
     if (!o[target] && clash(cur(), false)) return status('잠금화면에 캐릭터가 있으면 다른 캐릭터는 넣을 수 없어요');
     o[target] = o[target] ? null : cur(); status(''); changed();
   });

@@ -185,8 +185,8 @@ def characters(tool, gyro, only):
             jdump(out, os.path.join(st.dir, f'{short}.json'))
         print('character', label, flush=True)
     shutil.rmtree(cache, ignore_errors=True)
-    # sweep, lens_range: the site crossfades its pictures, narrower and sooner than the local tool's band sweep (MT.SWEEP, MT.RANGE)
-    return chars, dict(fade_in=MT.FADE_IN, home_at=MT.HOME_AT, range=MT.RANGE, lens_range=0.24, sweep=0.5, band=MT.BAND, ipad_s=E.IPAD_S, ipad_products=list(E.IPAD_PRODUCTS),
+    # sweep, lens_range: the site crossfades its pictures, narrower and sooner than the local tool's band sweep (MT.SWEEP, MT.RANGE). lens_range 0.24 was set with five slots; with three it put the crossfade start at tilt 0.04 (switched at a slight turn)
+    return chars, dict(fade_in=MT.FADE_IN, home_at=MT.HOME_AT, range=MT.RANGE, lens_range=0.30, sweep=0.5, band=MT.BAND, ipad_s=E.IPAD_S, ipad_products=list(E.IPAD_PRODUCTS),
                        phone=[B.W, B.H, B.PX], wp_dir=B.WP_DIR, ref_uuid=B.REF_UUID, contents=B.CONTENTS)
 
 
