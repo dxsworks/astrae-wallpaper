@@ -5,7 +5,7 @@
 // The page sends this after an export. Ids are checked for shape only; the dashboard ignores ids it does not know.
 import { TABLE, COMBOS, today } from '../_shared.js';
 
-const KIND = ['png', 'ios27', 'ios26'], TARGET = ['iphone', 'ipad'], ROLE = ['lock', 'unlock', 'aod', 'home', 'png'];
+const KIND = ['png', 'ios27', 'ios26', 'android'], TARGET = ['iphone', 'ipad'], ROLE = ['lock', 'unlock', 'aod', 'home', 'png'];
 const ID = /^(ch:)?\w{1,40}$/, MODEL = /^\d{3,5}x\d{3,5}$/;
 const id = v => typeof v === 'string' && ID.test(v), slot = v => v === null || id(v);
 

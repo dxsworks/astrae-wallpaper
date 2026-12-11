@@ -9,3 +9,10 @@ site/assets/
 # the packaged desktop program (desktop/build.py)
 desktop/build/
 desktop/dist/
+
+# the Android app: build output and this PC's SDK path (tools/build_apk.py puts the APK in site/android/)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+site/android/

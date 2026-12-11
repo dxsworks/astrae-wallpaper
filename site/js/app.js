@@ -1,7 +1,7 @@
 // The screen: choose pictures / characters, place them, compose lock / swipe-up / home / AOD, preview, export.
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
-import { Dev, assemble, canvas } from './caml.js';
-import { pack } from './tendies.js';
+import { Dev, assemble, canvas, png } from './caml.js';
+import { pack, zip } from './tendies.js';
 
 const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드' };
 const CH_OPEN = 0.3;       // character as a still picture: eyes open, cut-in bands not in yet
@@ -42,13 +42,17 @@ const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts
 
 // ---- the composition lives in this browser
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ target, model, rect: rects, lenticular: lens, unlock, aod, home, text })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ target, model, rect: rects, lenticular: lens, unlock, aod, home, text, file: $('ios').value })); } catch (e) {}
 }
-const HAS_AOD = () => target === 'iphone';                    // iPads have no always-on display: no AOD slot or preview there
+// Android: a live wallpaper app (android/) that loads a composition file. Lock screen and home screen only: Android does
+// not tell a wallpaper how far the swipe up has gone, and draws its own always-on display.
+const AND = () => $('ios').value === 'android';
+const HAS_AOD = () => target === 'iphone' && !AND();          // iPads have no always-on display: no AOD slot or preview there
 function restore() {
   let j; try { j = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!j) return;
   if (j.target in cfg.models) target = j.target;
+  if ([...$('ios').options].some(o => o.value === j.file)) $('ios').value = j.file;
   for (const t in cfg.models) {
     if (j.model && j.model[t] in cfg.models[t]) model[t] = j.model[t];
     if (j.text && typeof j.text[t] === 'boolean') text[t] = j.text[t];
@@ -101,19 +105,20 @@ function marks() {
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = text[target];
-  const how = !F.length ? '비어 있음' : own ? '캐릭터 · 기울이면 눈을 떠요' : F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
+  const how = !F.length ? '비어 있음' : own ? (AND() ? '캐릭터 · Android에서는 안 돼요' : '캐릭터 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 2) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 2)).join('') +
     `</div></div>` +
-    `<div><div class="rl">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>` +
-    `<div><div class="rl">홈 화면</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : unlock[target] ? '밀어 올릴 때와 같게' : '잠금화면과 같게'}">${tile(home[target], 'data-role="home"')}</div></div>` +
+    (AND() ? '' : `<div><div class="rl">밀어 올릴 때</div><div class="tiles" title="${unlock[target] ? nameOf(unlock[target]) : '안 씀'}">${tile(unlock[target], 'data-role="unlock"')}</div></div>`) +
+    `<div><div class="rl">홈 화면</div><div class="tiles" title="${home[target] ? nameOf(home[target]) : unlock[target] && !AND() ? '밀어 올릴 때와 같게' : '잠금화면과 같게'}">${tile(home[target], 'data-role="home"')}</div></div>` +
     (HAS_AOD() ? `<div><div class="rl">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[target] ? nameOf(aod[target]) : '잠금화면과 같게'}">${tile(aod[target], 'data-role="aod"')}</div></div>` : '');
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     const k = cur();
     if (L.includes(k)) return status('이미 잠금화면에 들어 있어요');
     if (isCh(k)) {       // a character goes to the centre and has the lock screen to itself
+      if (AND()) return status('Android 배경화면에는 캐릭터를 넣을 수 없어요. 그림만 넣어 주세요');
       if (F.length) return status('캐릭터는 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
       if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 캐릭터가 있어요. 먼저 빼 주세요');
       L[2] = k;
@@ -130,8 +135,10 @@ function marks() {
   const edit = !ch && !playing;
   $('zoomBox').hidden = $('reset').hidden = $('grid').hidden = !edit;
   if (!HAS_AOD()) aodView = false;
-  $('swipeBox').hidden = !(playing ? (unlock[target] || home[target]) && !aodView : ch);
-  $('swipeLabel').textContent = playing ? '밀어 올리기' : '컷인 진행';
+  $('swipeBox').hidden = !(playing ? (unlock[target] && !AND() || home[target]) && !aodView : ch);
+  $('swipeLabel').textContent = playing ? (AND() ? '잠금 해제' : '밀어 올리기') : '컷인 진행';
+  $('guide').href = AND() ? 'guide.html?doc=android' : 'guide.html';
+  $('tendies').title = AND() ? '잠금화면·홈 화면 구성을 Android 앱이 읽는 구성 파일(.zip)로 받아요' : '잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요';
   $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
   $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
   $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
@@ -274,9 +281,10 @@ function paint(V, S) {
     if (S.preview) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, V.w, V.h); }
   } else if (S.playing) {
     lockScreen(V, S.tilt); words(V, null);                              // the text is one layer above the lock screen
-    const k = unlock[target];          // swiping up: the unlock entry fades in over the first fade_in of the swipe
+    const k = AND() ? null : unlock[target];          // swiping up: the unlock entry fades in over the first fade_in of the swipe
     if (k && S.p > 0) isCh(k) ? cutin(V, C(k), S.p) : still(V, k, false, Math.min(S.p / cfg.fade_in, 1));
-    if (home[target] && S.p > cfg.home_at) still(V, home[target], false, (S.p - cfg.home_at) / (1 - cfg.home_at));   // the end of the swipe: home screen
+    if (AND()) { if (home[target] && S.p > 0) still(V, home[target], false, S.p); }      // Android: the home picture fades in once unlocked
+    else if (home[target] && S.p > cfg.home_at) still(V, home[target], false, (S.p - cfg.home_at) / (1 - cfg.home_at));   // the end of the swipe: home screen
   } else if (ch) { flat(V, C('ch:' + ch), true); cutin(V, C('ch:' + ch), S.p); }
   else { still(V, art); words(V, art); }
   if (S.grid) {
@@ -301,7 +309,7 @@ const OLD = [2224, 2160, 2048];
 function device(V, S) {
   const [W] = size(), phone = target === 'iphone', old = !phone && OLD.includes(W), k = phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
   const box = (x, y, bw, bh, r) => { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, r); ctx.fill(); };
-  const lock = !S.playing || S.aodView ? 1 : unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : home[target] ? 1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
+  const lock = !S.playing || S.aodView ? 1 : AND() ? 1 - S.p : unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : home[target] ?1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
   if (lock > 0) {
     const now = new Date(), T = phone ? { d: 22, dy: 100, t: 96, ty: 170 } : { d: 24, dy: 78, t: 126, ty: 152 };
     ctx.globalAlpha = lock * (S.playing && S.aodView ? 0.6 : 0.95); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -379,7 +387,9 @@ function picture() {
 }
 // anonymous count of what was made (functions/api/made.js): which pictures in which slot, nothing about the person
 function count(kind, roles) {
-  const combo = kind === 'png' ? { png: roles.png, text: text[target] } : { lock: lens[target], unlock: unlock[target], aod: aod[target], ...(home[target] ? { home: home[target] } : {}), text: text[target] };
+  const combo = kind === 'png' ? { png: roles.png, text: text[target] }
+    : kind === 'android' ? { lock: lens[target].map(k => isCh(k) ? null : k), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: text[target] }
+    : { lock: lens[target], unlock: unlock[target], aod: aod[target], ...(home[target] ? { home: home[target] } : {}), text: text[target] };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
@@ -396,7 +406,31 @@ async function build(variant = $('ios').value) {
   });
   return { ...made, ...await pack(made.doc, made.caml, made.dev, cfg, tpl, variant, t => status('만드는 중... ' + t)) };
 }
+// the composition of this device as the Android app's composition file: manifest.json (the shape of the local tool's
+// make_new.compose) + one PNG per lock picture, the text layer and the home picture. Characters are left out.
+async function android() {
+  const F = filled().filter(f => !isCh(f.k));
+  if (!F.length) throw new Error('잠금화면에 그림을 한 장은 넣어 주세요');
+  status('만드는 중...');
+  const files = {}, pic = async (k, name) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); files[name] = await png(V.ctx.canvas)(); return name; };
+  const frames = [];
+  for (const [n, f] of F.entries()) frames.push({ kind: 'picture', id: f.k, file: await pic(f.k, `normal${n + 1}_${f.k}.png`), pos: f.p });
+  const h = home[target] && !isCh(home[target]) ? { kind: 'picture', id: home[target], file: await pic(home[target], `home_${home[target]}.png`) } : null;
+  if (text[target]) files['text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
+  const manifest = { target, size: size(), text: text[target] ? 'text.png' : null,
+    normal: { effect: frames.length > 1 ? 'lenticular' : 'fixed', order: 'pos -2 (left tilt) .. 0 (centre, at rest) .. +2 (right tilt)', frames }, home: h };
+  files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 1));
+  status('압축하는 중...');
+  return { blob: await zip(files), F, home: h && h.id };
+}
+$('ios').onchange = () => { aodView = false; save(); show(); };
 $('tendies').onclick = () => working(async () => {
+  if (AND()) {
+    const out = await android();
+    download(out.blob, `astrae_${target}_android.zip`);
+    count('android', { lock: out.F.map(f => f.k), home: [out.home].filter(Boolean) });
+    return `구성 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB · Astrae Wallpaper 앱에서 불러오세요`;
+  }
   const out = await build();
   download(out.blob, `astrae_${target}_${$('ios').value}.tendies`);
   document.dispatchEvent(new Event('astrae:made'));                  // device.js: what to do with the file next
@@ -407,7 +441,7 @@ $('tendies').onclick = () => working(async () => {
 new ResizeObserver(() => document.documentElement.style.setProperty('--top', $('topbar').offsetHeight + 'px')).observe($('topbar'));
 // for checking the result against the Python tool (DEVELOP.md "확인"): the assembled file, its layout, a rendering of its CAML
 window.astrae = {
-  build, picture, layout: () => JSON.parse(localStorage.getItem(KEY)),
+  build, android, picture, layout: () => JSON.parse(localStorage.getItem(KEY)),
   simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas
     const s = parseCaml(caml), c = canvas(Math.round(s.W * o.scale), Math.round(s.H * o.scale)), x = c.getContext('2d');
     render(x, s.layers, s.bind, n => images[n] ? { img: images[n] } : null, { H: s.H, s: o.scale, ox: 0, oy: 0, ...o });

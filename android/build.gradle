@@ -1,0 +1,5 @@
+// Classpath form on purpose: this is the artifact already in this PC's Gradle cache, so the build runs offline.
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:9.2.1' }
+}

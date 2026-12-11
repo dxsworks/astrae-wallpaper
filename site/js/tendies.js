@@ -143,7 +143,7 @@ async function deflate(b) {
   catch (e) { return null; }           // no deflate-raw here: the entry is stored as it is
 }
 
-async function zip(files) {
+export async function zip(files) {
   const dirs = new Set();
   for (const n in files) n.split('/').slice(0, -1).forEach((_, i, a) => dirs.add(a.slice(0, i + 1).join('/') + '/'));
   const now = new Date(), time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1;
