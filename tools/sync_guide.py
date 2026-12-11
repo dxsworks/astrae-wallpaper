@@ -37,7 +37,6 @@ SWAPS = [                                           # (pattern, replacement): pl
     (r'개인 배경화면으로만 쓰세요\.', '이 사이트는 비영리 팬 제작물이에요. 개인 배경화면으로만 쓰세요.'),
     (r' [^.\n]*(고쳐|추가해) 주세요\.', ' 버전에 따라 화면이 다를 수 있어요.'),
     (r'이 툴의 `ios27` 파일이', '원본 툴의 iOS 27용 파일(이 사이트가 만드는 파일과 구조가 같아요)이'),   # tested before this site
-    (r'^- 캐릭터 컷인이 다 나온 뒤에도[^\n]*\n', ''),          # the local tool's idle motion, not in this site yet
     (r' → 5장 \|', ' |'), (r' 안 되면 5장을 써요', ''), (r' \*\*미리보기\*\*로 움직임을 확인할 수 있어요\.', ''),   # no PNG / preview button here
     (r'미리보기와 같게', '툴 화면과 같게'),
     (r'`ios27`', 'iOS 27용'), (r'`ios26`', 'iOS 26 이하용'),      # the two output folders / files
