@@ -195,7 +195,10 @@ export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
   // still of its first frame with the blurred fill sits behind)
-  const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${j}`);
+  // still: a moving one as its first frame (the soft edge's windows; a loop in each of them ran an iPhone out of memory)
+  const pics = (nm, j, still) => still && frames[j].frames
+    ? [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(frames[j].first))) })]
+    : entry(d, dev, nm, frames[j], `lens_${j}`);
   const kids = pics('Lens 0', 0);
   if (frames.length === 1) return kids;
   const bw = SOFT * cfg.band * W;
@@ -205,16 +208,16 @@ export function lens(d, dev, frames, pos, cfg) {
     const x0 = W + m * t1;                                             // left side of the window at tilt 0
     const ws = m * (1 - t1);                                           // solid part: still covers the canvas at tilt +1
     const nm = `Lens ${j + 1}`;
-    const win = (tag, left, width, opacity = 1) => {                   // a clip window at `left` inside the holder; picture fixed on screen
+    const win = (tag, left, width, opacity = 1, still = false) => {                   // a clip window at `left` inside the holder; picture fixed on screen
       const inner = d.layer(`${nm} ${tag} In`, W, H, -(x0 + left) + W / 2, H / 2, { kind: 'CATransformLayer',
-        children: pics(`${nm} ${tag} Picture`, j + 1) });
+        children: pics(`${nm} ${tag} Picture`, j + 1, still) });
       d.gyro(`${nm} ${tag} In`, 'x', 'transform.translation.x', -m, m, 'Background');
       return d.layer(`${nm} ${tag} Win`, width, H, left + width / 2, H / 2, { clip: true, opacity, children: [inner] });
     };
     // window i runs from step i to the solid part, so neighbours never share an edge (no hairline gaps); stacked, they
     // cover (i + 0.5) / STEPS of step i: c = 1 - (1 - a0)(1 - a1)..(1 - ai)
     const sw = bw / STEPS, c = i => (i + 0.5) / STEPS;
-    const soft = Array.from({ length: STEPS }, (_, i) => win(`Soft ${i}`, i * sw, bw - i * sw, i ? 1 - (1 - c(i)) / (1 - c(i - 1)) : c(0)));
+    const soft = Array.from({ length: STEPS }, (_, i) => win(`Soft ${i}`, i * sw, bw - i * sw, i ? 1 - (1 - c(i)) / (1 - c(i - 1)) : c(0), true));
     const outer = d.layer(`${nm} Out`, bw + ws, H, x0 + (bw + ws) / 2, H / 2, { kind: 'CATransformLayer',
       children: [...soft, win('Solid', bw, ws)] });
     d.gyro(`${nm} Out`, 'x', 'transform.translation.x', m, -m, 'Background');
