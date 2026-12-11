@@ -9,11 +9,14 @@ const BLINK_AT = 0.4;                     // where in the loop the blink plays
 let ctx, renderer;
 const sets = new Map(), glc = document.createElement('canvas');
 
+// one script for every set: two loading at once (centre and home) added it twice, and the second spine's textures
+// no longer knew the first one's context ("s.getContext is not a function")
+let rt = null;
 function runtime() {
   if (window.spine) return Promise.resolve();
-  return new Promise((ok, err) => {
+  return rt = rt || new Promise((ok, err) => {
     const s = document.createElement('script'); s.src = 'vendor/spine-webgl.min.js';
-    s.onload = ok; s.onerror = () => err(new Error('일러스트를 그리는 도구를 불러오지 못했어요')); document.head.append(s);
+    s.onload = ok; s.onerror = () => { rt = null; err(new Error('애니메이션을 그리는 도구를 불러오지 못했어요')); }; document.head.append(s);
   });
 }
 
