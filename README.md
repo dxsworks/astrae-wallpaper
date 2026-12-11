@@ -4,11 +4,9 @@ Astrae Oratio 그림과 캐릭터로 아이폰·아이패드 배경화면을 만
 
 웹에서 바로 쓰기: https://astrae-wallpaper.pages.dev
 
-## Windows 프로그램
+## 쓰는 법
 
-1. [Releases](https://github.com/dxsworks/astrae-wallpaper/releases/latest)에서 `AstraeWallpaper.zip`을 받아 압축을 풀고 `AstraeWallpaper.exe`를 열어요. "Windows의 PC 보호" 창이 뜨면 추가 정보 → 실행.
-2. 기기를 케이블로 연결하고 신뢰를 눌러요. 기기가 안 보이면 Microsoft Store에서 Apple 기기 앱을 설치해요.
-3. 구성하고 배경화면 파일 만들기를 누르면 기기에 넣는 단계가 나와요.
+그림을 골라 잠금화면·밀어 올릴 때·홈 화면 칸에 넣고, 기기의 iOS 버전을 골라 배경화면 파일 만들기를 눌러요. 기기에 넣는 법은 사이트의 적용 가이드에 있어요.
 
 iOS 27.0~27.2.1은 Erosion, 26 이하는 Nugget으로 적용해요. Apple 공식 방법이 아니니 기기를 백업해 두세요.
 

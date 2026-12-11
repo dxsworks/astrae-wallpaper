@@ -40,14 +40,7 @@ tools/
 
 같은 사이트를 내 컴퓨터에서 띄우고, 웹 페이지가 못 하는 일 하나를 더한다: USB로 연결한 아이폰·아이패드와 이야기하기.
 
-### 받아서 쓰기 (Windows)
-
-1. [Releases](https://github.com/dxsworks/astrae-wallpaper/releases/latest)에서 `AstraeWallpaper.zip`을 받아 압축을 푼다.
-2. 폴더 안의 `AstraeWallpaper.exe`를 연다. 서명이 없는 프로그램이라 처음에는 "Windows의 PC 보호" 창이 뜬다. **추가 정보 → 실행**을 누르면 된다.
-3. 아이폰·아이패드를 케이블로 연결하고 잠금을 푼 뒤, 기기에 뜨는 "이 컴퓨터를 신뢰" 창에서 신뢰를 누른다.
-4. 그림을 골라 구성하고 **배경화면 파일 만들기**를 누르면, 저장한 뒤에 기기에 넣는 단계가 창으로 뜬다. 프로그램이 볼 수 있는 단계(기기, iOS 버전, Erosion 설치, 개발자 모드, Erosion에 넣을 값)는 저절로 체크되고, Impactor와 Erosion은 버튼 하나로 다운로드 폴더에 받는다.
-
-기기 연결에는 Apple의 기기 드라이버가 필요하다. iTunes나 Apple 기기 앱을 깐 적이 없어 기기가 안 보이면 Microsoft Store에서 **Apple 기기** 앱을 설치한다.
+웹만으로 충분해서 공개하지 않는다(2026-12-11). 더하는 건 기기 상태 체크, Erosion에 넣는 값 읽기, Impactor·Erosion 받기뿐이고, 대신 큰 다운로드와 서명 없는 실행 파일 경고, Windows의 Apple 기기 드라이버가 따라온다. 코드는 남겨 둔다. 값을 Erosion이 못 찾는 경우는 적용 가이드의 pymobiledevice3 명령으로 해결한다.
 
 ### 구조
 
