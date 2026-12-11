@@ -83,7 +83,7 @@ async function init() {
   for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))
     if (v.bg && artOf(v.bg)) cfg.arts.push(
       { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx },
-      { id: v.id + 'v', label: v.label, vt: v.id, bg: v.bg, at: v.at, thumb: `assets/thumb/${v.bg}.jpg`, only: 'iphone' });
+      { id: v.id + 'v', label: v.label, vt: v.id, bg: v.bg, at: v.at, sat: v.sat, thumb: `assets/thumb/${v.bg}.jpg`, only: 'iphone' });
     else cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, fx: (artOf(v.still) || {}).fx });
   restore();
   art = cfg.arts.find(here).id;
@@ -224,7 +224,7 @@ async function need(k) {     // load whatever a key needs to be drawn
   if (isCh(k)) await character(k.slice(3));
   else if (!imgs[k]) {
     const a = artOf(k) || {};
-    if (a.bg) { const [v, im] = await Promise.all([vt.load(a.vt), load(`assets/art/${a.bg}.webp`)]); imgs[k] = { width: im.width, height: im.height, vt: v, bg: im, at: a.at }; }
+    if (a.bg) { const [v, im] = await Promise.all([vt.load(a.vt), load(`assets/art/${a.bg}.webp`)]); imgs[k] = { width: im.width, height: im.height, vt: v, bg: im, at: a.at, sat: a.sat }; }
     else if (a.vt) { const v = await vt.load(a.vt); imgs[k] = { width: v.w, height: v.h, vt: v }; }      // size is all fit() needs
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
@@ -298,7 +298,7 @@ function still(V, k, closed = false, alpha = 1) {      // a picture at its saved
   if (isCh(k)) flat(V, C(k), closed);
   else if (imgs[k].vt) {                                // a file gets the loop's first pose
     const I = imgs[k], v = I.vt, pl = V.ctx.canvas === cv && v.live || vt.rest(v);
-    I.bg ? vt.drawOver(v, pl, V, R(k), I.bg, I.at) : vt.draw(v, pl, V, R(k), alpha);
+    I.bg ? vt.drawOver(v, pl, V, R(k), I.bg, I.at, I.sat) : vt.draw(v, pl, V, R(k), alpha);
   }
   else { const r = R(k); V.ctx.drawImage(imgs[k], r[0], r[1], r[2], r[3], 0, 0, V.w, V.h); }
   V.ctx.globalAlpha = 1;
@@ -492,7 +492,7 @@ async function frames(k, dev) {
   for (let i = 0; i < n; i++) {
     let pic = V.ctx.canvas;
     if (I.bg) {
-      const [x, y, w, h] = vt.drawOver(v, pl, V, r, I.bg, I.at);
+      const [x, y, w, h] = vt.drawOver(v, pl, V, r, I.bg, I.at, I.sat);
       if (!i) {
         const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(V.w, Math.ceil(x + w)), y1 = Math.min(V.h, Math.ceil(y + h));
         rect = [x0 / V.w, y0 / V.h, (x1 - x0) / V.w, (y1 - y0) / V.h];

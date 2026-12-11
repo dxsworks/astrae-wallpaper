@@ -106,16 +106,18 @@ function paint(sk, w, h, cx, cy, s, clear = false) {
 
 // The pose over a still that has the picture inside it (a portrait picture made by extending a landscape one up and
 // down): r = [x, y, w, h] of bg shown on V, at = where the moving picture's rectangle sits in bg (bg px). Its edges
-// fade into bg over FADE of its height, except edges that lie on bg's own border. Uses V.ctx's globalAlpha.
+// fade into bg over FADE of its height, except edges that lie on bg's own border; sat = CSS saturate() to match bg.
+// Uses V.ctx's globalAlpha.
 const FADE = 0.07, mk = document.createElement('canvas');
-export function drawOver(v, pl, V, r, bg, at) {
+export function drawOver(v, pl, V, r, bg, at, sat = 1) {
   V.ctx.drawImage(bg, r[0], r[1], r[2], r[3], 0, 0, V.w, V.h);
   const q = at[2] / v.w, k = V.w / r[2];                                  // bg px per Spine unit, screen px per bg px
   paint(pl.sk, V.w, V.h, v.region[0] + (r[0] + r[2] / 2 - at[0]) / q, v.region[3] - (r[1] + r[3] / 2 - at[1]) / q, k * q);
   if (mk.width !== V.w || mk.height !== V.h) { mk.width = V.w; mk.height = V.h; }
   const m = mk.getContext('2d'), x = (at[0] - r[0]) * k, y = (at[1] - r[1]) * k, w = at[2] * k, h = at[3] * k, f = FADE * h;
   const edge = [at[0] > 1, at[1] > 1, at[0] + at[2] < bg.width - 1, at[1] + at[3] < bg.height - 1];   // left, top, right, bottom
-  m.globalCompositeOperation = 'copy'; m.drawImage(glc, 0, 0); m.globalCompositeOperation = 'destination-in';
+  m.globalCompositeOperation = 'copy'; m.filter = sat !== 1 ? `saturate(${sat})` : 'none';      // as vivid as bg
+  m.drawImage(glc, 0, 0); m.filter = 'none'; m.globalCompositeOperation = 'destination-in';
   const band = (a, b, fa, fb, vertical) => {                              // opaque from a to b, fading out over fa / fb beyond
     const g = vertical ? m.createLinearGradient(0, 0, 0, V.h) : m.createLinearGradient(0, 0, V.w, 0), n = vertical ? V.h : V.w;
     const at01 = p => Math.min(Math.max(p / n, 0), 1);

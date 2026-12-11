@@ -5,12 +5,29 @@
 The PNGs are the moving pictures' first poses over their whole rectangle (the site draws them: vt.draw(v, vt.rest(v),
 ..., [0, 0, v.w, v.h])). SIFT features of each are matched with every candidate portrait still; the one with the most
 RANSAC inliers (scale + shift) wins, preferring the still of the same number (vt16v for vt30016) when it holds.
-Writes per entry: still (its landscape still, for the focus), bg (portrait still id), at = [x, y, w, h] in bg px."""
+Writes per entry: still (its landscape still, for the focus), bg (portrait still id), at = [x, y, w, h] in bg px,
+sat = the CSS saturate() that brings the moving picture closest to bg there (hd_art.py made the stills 10-30% more vivid).
+Run again after hd_art.py or import changes the stills."""
 import json, os, sys, cv2, numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A = os.path.join(HERE, 'site', 'assets')
 MIN = 40                                       # inliers below this: no portrait still holds the picture
+
+
+def saturate(im, k):                           # CSS saturate(k) on a BGR image
+    B, G, R = (im[..., i].astype(np.float32) for i in range(3))
+    r = (.213 + .787 * k) * R + (.715 - .715 * k) * G + (.072 - .072 * k) * B
+    g = (.213 - .213 * k) * R + (.715 + .285 * k) * G + (.072 - .072 * k) * B
+    b = (.213 - .213 * k) * R + (.715 - .715 * k) * G + (.072 + .928 * k) * B
+    return np.clip(np.dstack([b, g, r]), 0, 255)
+
+
+def best_sat(bg, im, at):
+    x, y, w, h = (int(round(v)) for v in at); r = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(bg.shape[1], x + w), min(bg.shape[0], y + h)
+    a, b = bg[y0:y1, x0:x1].astype(np.float32), r[y0 - y:y1 - y, x0 - x:x1 - x]
+    return min((float(np.abs(a - saturate(b, k)).mean()), round(float(k), 2)) for k in np.arange(1, 1.46, .05))[1]
 
 
 def feats(sift, im, w):
@@ -41,7 +58,8 @@ def main(src):
             e.pop('bg', None); e.pop('at', None); print(e['id'], 'no portrait still', found[:2]); continue
         n, cid, M = pick; sc = float(np.hypot(M[0, 0], M[1, 0])); h, w = im.shape[:2]
         e['bg'] = cid; e['at'] = [round(float(M[0, 2]), 1), round(float(M[1, 2]), 1), round(w * sc, 1), round(h * sc, 1)]
-        print(e['id'], cid, n, 'inliers, rot', round(float(np.degrees(np.arctan2(M[1, 0], M[0, 0]))), 2), 'at', e['at'], [(f[1], f[0]) for f in found[1:3]])
+        e['sat'] = best_sat(cv2.imread(os.path.join(A, 'art', cid + '.webp')), im, e['at'])
+        print(e['id'], cid, n, 'inliers, rot', round(float(np.degrees(np.arctan2(M[1, 0], M[0, 0]))), 2), 'at', e['at'], 'sat', e['sat'], [(f[1], f[0]) for f in found[1:3]])
     json.dump(lst, open(os.path.join(A, 'vt', 'list.json'), 'w', encoding='utf-8'), indent=1)
 
 
