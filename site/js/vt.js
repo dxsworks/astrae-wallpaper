@@ -13,7 +13,7 @@ function runtime() {
   if (window.spine) return Promise.resolve();
   return new Promise((ok, err) => {
     const s = document.createElement('script'); s.src = 'vendor/spine-webgl.min.js';
-    s.onload = ok; s.onerror = () => err(new Error('움직이는 그림 도구를 불러오지 못했어요')); document.head.append(s);
+    s.onload = ok; s.onerror = () => err(new Error('일러스트를 그리는 도구를 불러오지 못했어요')); document.head.append(s);
   });
 }
 

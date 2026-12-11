@@ -186,7 +186,7 @@ function marks() {
   document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
     const o = { aod, unlock, home }[b.dataset.role];
     if (!o[target] && o === home && isCh(cur())) return status('홈 화면에는 그림만 넣을 수 있어요');
-    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('움직이는 그림은 잠금화면 칸에서만 움직여요. 밀어 올릴 때에는 넣을 수 없어요');
+    if (!o[target] && o === unlock && (artOf(cur()) || {}).vt) return status('일러스트는 밀어 올릴 때 칸에 넣을 수 없어요. 잠금화면과 홈 화면 칸에서 움직여요');
     if (!o[target] && clash(cur(), false)) return status('잠금화면에 캐릭터가 있으면 다른 캐릭터는 넣을 수 없어요');
     o[target] = o[target] ? null : cur(); status(''); changed();
   });
@@ -511,7 +511,7 @@ async function frames_(k, dev, withText) {
     if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); }
     const b = await new Promise(ok => pic.toBlob(ok, 'image/jpeg', 0.88));
     out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
-    if (i % 10 === 0) status(`만드는 중... 움직이는 그림 ${i} / ${n}`);
+    if (i % 10 === 0) status(`만드는 중... 일러스트 ${i} / ${n}`);
   }
   return { frames: out, dur: v.dur, first, rect };
 }
