@@ -47,7 +47,7 @@ function getting() {
   return `<p>Impactor와 Erosion 파일을 받아요. ${HOW}</p><div class="dv-btns"><button class="primary" id="dvGet">Impactor·Erosion 받기</button></div>`;
 }
 
-const CMD = `python -m pip install -q --disable-pip-version-check pymobiledevice3; 'PosterBoard','mobilephone' | % { @{PosterBoard='PosterBoard'; mobilephone='Phone'}[$_] + ': ' + (python -m pymobiledevice3 apps query com.apple.$_ | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value }`;   // reads both values over USB (guide 3, way 2)
+const CMD = `python -m pip install -q --disable-pip-version-check pymobiledevice3; (python -m pymobiledevice3 apps query com.apple.PosterBoard | Select-String 'Application/([0-9A-F-]{36})').Matches[0].Groups[1].Value`;   // reads the PosterBoard value over USB (guide 3, way 2)
 const MOVE = `<ol><li>방금 저장한 파일을 기기로 옮기기 (iCloud Drive 등)</li>
      <li>Erosion → Tweaks → Custom Wallpapers → Import .tendies로 파일 고르기</li>
      <li>생긴 카드를 눌러 테두리 켜기 → Apply → Continue</li><li>앱 전환 화면에서 PosterBoard를 위로 밀어 끄기</li>
@@ -116,7 +116,7 @@ function web() {
       step(null, '개발자 모드 켜기', '<p>기기의 설정 → 개인정보 보호 및 보안 → 개발자 모드를 켜요. 재시작 뒤 뜨는 창에서 켜기까지 눌러요.</p>') +
       step(null, '배경화면 옮기고 적용하기', MOVE) +
       step(null, 'Custom Wallpapers가 회색이면',
-        `<p>Erosion → 톱니바퀴 → Container Hashes에서 Fetch를 눌러도 칸이 비어 있으면, 기기를 USB로 연결하고 PowerShell에서 아래 한 줄을 실행해요. 나온 PosterBoard 값을 PosterBoard 칸에 넣으면 돼요. Phone 칸은 비워 둬도 돼요.</p>
+        `<p>Erosion → 톱니바퀴 → Container Hashes에서 Fetch를 눌러도 칸이 비어 있으면, 기기를 USB로 연결하고 PowerShell에서 아래 한 줄을 실행해요. 나온 값을 PosterBoard 칸에 넣어요.</p>
          <div class="dv-val"><code>${esc(CMD)}</code><button data-copy="${esc(CMD)}">복사</button></div>`) +
       `<li class="dv-more">막히면 ${link('guide.html#s3', '가이드 3장 보기')}</li>`;
   $('dev').innerHTML = `<h3><span>이제 기기에 넣어요</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><ul>${h}</ul>`;
