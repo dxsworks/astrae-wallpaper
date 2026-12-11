@@ -333,10 +333,12 @@ function words(V, k) {
   V.ctx.putImageData(id, 0, 0);
 }
 function pic(V, k) { still(V, k); if (baked(k)) words(V, k); }      // a lock picture, with its text when it carries its own
-// the AOD veil (caml.js veil) for what V shows in the sleep state: how light it is behind the date and clock (the 75th
-// percentile of luminance over that box), brought down to DARK; a light enough picture gets none
-const DARK = 90;
-function veilOn(V) {
+// the AOD veil (caml.js veil) for what V shows in the sleep state, only for pictures white where the clock sits (on the
+// others it showed as a dark band): how light it is behind the date and clock (the 75th percentile of luminance over
+// that box), brought down to DARK
+const DARK = 90, VEILED = new Set(['map', 'vt10v']);      // 지도, 별에 손 뻗기 (also as the still a moving one plays in)
+function veilOn(V, k) {
+  if (!k || !(VEILED.has(k) || VEILED.has((artOf(k) || {}).bg))) return 0;
   const pt = V.w / (size()[0] / 3), x0 = Math.round(70 * pt), y0 = Math.round(80 * pt);
   const d = V.ctx.getImageData(x0, y0, V.w - 2 * x0, Math.round(135 * pt)).data, L = [];
   for (let i = 0; i < d.length; i += 4 * 7) L.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
@@ -371,7 +373,7 @@ function paint(V, S) {
     const k = aod[target];
     if (k) { still(V, k, true); if (!isCh(k) && on(k)) words(V, k); }           // its own opaque picture (text baked into pictures)
     else { lockScreen(V, 0); if (fixedText()) words(V, null); }                          // none: the lock screen as it rests
-    S.veil = veilOn(V);
+    S.veil = veilOn(V, k || (resting() || {}).k || cur());
     if (S.preview) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, V.w, V.h); }
   } else if (S.playing) {
     lockScreen(V, S.tilt); if (fixedText()) words(V, null);                              // the text is one layer above the lock screen
