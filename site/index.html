@@ -89,11 +89,47 @@
   footer { flex: none; padding: 8px 20px; background: var(--panel); border-top: 1px solid var(--muted); color: var(--fg-2); font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
   a.guide { font-size: 13px; color: var(--fg-2); text-underline-offset: 3px; white-space: nowrap; } a.guide:hover { color: var(--fg); }
   footer a { color: inherit; text-underline-offset: 3px; } footer a:hover { color: var(--fg); }
+  .tabs { display: none; }                                       /* phone only: the picture lists as tabs */
+  /* phone: one screen that does not scroll. Slots on top, the preview, its buttons in one sliding row, then the picture
+     lists as tabs (only they scroll), and the make button fixed under the thumb */
   @media (max-width: 760px) {
-    body { height: auto; } .work { flex-direction: column; } main { order: -1; } aside { width: auto; border-right: 0; border-top: 1px solid var(--muted); }
-    .scroll { overflow: visible; } canvas { max-width: 100%; max-height: 70vh; } .topbar .acts { margin-left: 0; justify-content: flex-start; } .row { flex-wrap: wrap; }
-    /* every slot on one line, AOD included: short names (data-short), no notes under them */
-    .roles { gap: 14px; } .rl { font-size: 0; } .rl::before { content: attr(data-short); font-size: 13px; } .rl span { display: none; }
+    body { overflow: hidden; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    button, select { height: 40px; }
+    .topbar { flex: none; padding: 8px 12px 6px; gap: 6px; flex-wrap: nowrap; }
+    .roles { gap: 12px; scrollbar-width: none; padding-bottom: 2px; }
+    .roles::-webkit-scrollbar, #bar::-webkit-scrollbar { display: none; }
+    .rl { font-size: 0; } .rl::before { content: attr(data-short); font-size: 12px; color: var(--fg-2); font-weight: 500; } .rl span { display: none; }
+    .tile { width: 40px; }
+    #howto { position: absolute; left: 50%; transform: translateX(-50%); top: 72px; z-index: 3; font-size: 12px; box-shadow: 0 6px 20px #0009; }
+    .topbar .acts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--muted); }
+    .acts .row { width: 100%; gap: 8px; }
+    .acts .row > select { flex: 1; min-width: 0; font-size: 13px; }
+    .acts .primary { flex: none; height: 44px; padding: 0 16px; }
+    .acts select[hidden] + .primary { flex: 1; }                  /* Android: no iOS version to pick */
+    .work { flex-direction: column; }
+    main { order: -1; flex: none; overflow: visible; justify-content: flex-start; gap: 0; padding: 10px 0 0; }
+    #what { font-size: 12px; margin-bottom: 4px; }
+    canvas { max-width: calc(100vw - 32px); max-height: 41dvh; }
+    #hint { margin: -40px 0 8px; font-size: 11px; padding: 4px 10px; }
+    #bar { width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 8px 12px; gap: 6px; mask-image: linear-gradient(90deg, #000 88%, transparent); }
+    #bar > * { flex: none; }
+    #bar label { height: 40px; padding: 0 10px; font-size: 12px; }
+    #bar input[type=range] { width: 104px; }
+    #bar output { width: 36px; font-size: 12px; }
+    #bar button, #bar select { font-size: 13px; }
+    aside { width: auto; flex: 1; min-height: 0; border: 0; background: none; }
+    .tabs { display: grid; flex: none; margin: 2px 12px 0; }
+    .tabs button { height: 36px; font-size: 13px; white-space: nowrap; padding: 0 4px; }
+    .tabs button:hover:not(.on) { background: transparent; }
+    .scroll { padding: 12px 12px 20px; gap: 0; overscroll-behavior: contain; }
+    .scroll > section:not(.cur) { display: none; }
+    .scroll h2 { display: none; }
+    #charBox h2 { display: block; font-size: 0; margin-bottom: 8px; } #charBox h2 span { font-size: 12px; } #charBox h2 span:empty { display: none; }
+    #chars { grid-template-columns: repeat(4, 1fr); }
+    #devTab .seg button { height: 40px; }
+    #devTab .guide { display: inline-block; margin-top: 12px; font-size: 14px; }
+    footer { background: none; border: 0; padding: 20px 0 0; }
+    #status { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; max-width: none; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -109,12 +145,13 @@
 </header>
 <div class="work">
 <aside>
+  <div class="seg tabs" id="tabs" role="tablist" aria-label="그림 목록"><button class="on" data-tab="artTab">일러스트</button><button data-tab="vtBox">애니메이션</button><button data-tab="charBox">영지선언</button><button data-tab="devTab">기기</button></div>
   <div class="scroll">
-    <section>
+    <section id="devTab">
       <div class="seg" id="targets" role="group" aria-label="기기"></div>
       <select id="model" aria-label="기종"></select>
     </section>
-    <section>
+    <section id="artTab" class="cur">
       <h2>일러스트</h2>
       <div id="arts" class="thumbs"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
@@ -154,5 +191,18 @@
 <pre id="status" hidden></pre>
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/device.js"></script>
+<script>
+  // phone: the picture lists as tabs (a list the page hides hides its tab); the guide link and the notice go into the 기기 tab
+  {
+    const tabs = [...document.querySelectorAll('[data-tab]')], box = document.querySelector('aside .scroll'), $ = id => document.getElementById(id);
+    const pick = id => { tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === id)); box.querySelectorAll(':scope > section').forEach(s => s.classList.toggle('cur', s.id === id)); box.scrollTop = 0; };
+    tabs.forEach(t => t.onclick = () => pick(t.dataset.tab));
+    const sync = () => { for (const t of tabs) { const s = $(t.dataset.tab); t.hidden = s.hidden; if (s.hidden && t.classList.contains('on')) pick('artTab'); } };
+    new MutationObserver(sync).observe(box, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); sync();
+    const phone = matchMedia('(max-width: 760px)'), row = $('ios').parentNode, foot = document.querySelector('footer');
+    const place = () => { if (phone.matches) $('devTab').append($('guide'), foot); else { row.prepend($('guide')); document.body.insertBefore(foot, $('status')); } };
+    phone.addEventListener('change', place); place();
+  }
+</script>
 </body>
 </html>
