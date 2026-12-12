@@ -479,7 +479,7 @@ addEventListener('keydown', e => {
 
 // ---- composition preview
 function stop() { playing = aodView = false; $('swipe').value = 0; }
-$('lite').onchange = e => { lite[target] = e.target.value; save(); draw(); };
+$('lite').onchange = e => { lite[target] = e.target.value; changed(); };
 $('textOn').onchange = e => { const k = cur(); if (e.target.checked) delete text[target][k]; else text[target][k] = false; save(); draw(); };
 $('aodView').onclick = () => { aodView = !aodView; show(); };
 
