@@ -195,7 +195,7 @@ export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
   // still of its first frame with the blurred fill sits behind)
-  const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${frames.indexOf(frames[j])}`);      // the same picture twice is one asset
+  const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${j}`);
   // the soft edge's thin windows show a moving picture's first frame: a loop in every window (17 per picture) was too
   // much for an iPhone (2026-12-12); the edge is on screen only while the switch runs, the solid window keeps the loop
   const still = (nm, j) => frames[j].frames ? [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(frames[j].first))) })] : pics(nm, j);
@@ -225,20 +225,26 @@ export function lens(d, dev, frames, pos, cfg) {
   });
   return kids;
 }
-// A character's lock screen as make_tendies.py builds it (assets/char/<id>/*.json tilt), made to switch like the pictures
-// (2026-12-12): the eyes-open picture comes in behind the soft edge on either side, not through 6pt strips, and the
-// cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt BARS_DONE (was cfg.range).
-export const BARS_DONE = 0.23, BARS_SPEED = 1.8;
+// A character's lock screen as make_tendies.py builds it (assets/char/<id>/*.json tilt), changed on the site (2026-12-12,
+// picked in char-drafts.html): the eyes-open picture fades in over the whole screen on either side, over the tilt the
+// pictures' switch takes (not through 6pt strips), and the cut-in's black bars come down right after it, BARS_SPEED times
+// as fast, done at tilt BARS_DONE (was cfg.range).
+export const BARS_DONE = 0.2, BARS_SPEED = 2.6;
 export function smooth(j, cfg) {
-  const f = j.tilt, d = new Doc(), { W, H } = j, open = {}, closed = {};
+  const f = j.tilt, d = new Doc(), { W, H } = j, [[, b], S] = bounds([-1, 0, 1], cfg), a = b - S / 2;
   d.n = f.n;                                                            // new ids after the fragment's
-  const card = d.layer('Tilt Card', W, H, W / 2, H / 2, { clip: true, children: lens(d, { W, H }, [open, closed, open], [-1, 0, 1], cfg) });
+  const open = s => {                                                   // opacity 0 at s * tilt <= a, 1 at >= a + S
+    d.gyro(`Tilt Open ${s}`, 'x', 'opacity', (-s - a) / S, (s - a) / S, 'Background');
+    return d.layer(`Tilt Open ${s}`, W, H, W / 2, H / 2, { img: 'tilt_open.png', opacity: 0 });
+  };
+  const card = d.layer('Tilt Card', W, H, W / 2, H / 2, { clip: true,
+    children: [d.layer('Tilt Closed', W, H, W / 2, H / 2, { img: 'tilt_closed.png' }), open(1), open(-1)] });
   const at = (lo, hi, t) => lo + (hi - lo) * (t + 1) / 2;
   const bars = f.parallax.filter(p => !p[0].startsWith('Tilt ')).map(([n, ax, kp, lo, hi, v]) => {
     const s = / P( |$)/.test(n) ? 1 : -1, u = t => s * (cfg.range + BARS_SPEED * (s * t - BARS_DONE));   // N: the mirror of P
     return [n, ax, kp, at(lo, hi, u(-1)), at(lo, hi, u(1)), v];
   });
-  const assets = { 'lens_0.png': [j.open], 'lens_1.png': [j.closed] };
+  const assets = { 'tilt_open.png': [j.open], 'tilt_closed.png': [j.closed] };
   for (const n in f.assets) if (!/__tilt_(s\d+|closed)\.png$/.test(n)) assets[n] = f.assets[n];
   return { n: d.n, layers: [card, ...f.layers.slice(1)], parallax: [...d.parallax, ...bars], props: f.props, assets };
 }
