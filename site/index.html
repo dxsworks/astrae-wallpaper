@@ -53,6 +53,7 @@
   .roles { display: flex; gap: 20px; align-items: flex-start; max-width: 100%; overflow-x: auto; }
   .rl { font-size: 13px; font-weight: 600; white-space: nowrap; margin-bottom: 4px; }
   .rl span { color: var(--fg-2); font-weight: 400; margin-left: 6px; }
+  #howto { margin: 0; align-self: center; padding: 6px 12px; border-radius: 999px; background: var(--card); color: var(--accent); font-size: 13px; white-space: nowrap; }
   .tiles { display: flex; gap: 6px; }
   .tile { width: 38px; flex: none; aspect-ratio: 3 / 4; height: auto; padding: 0; position: relative; overflow: hidden; border-radius: 6px; background: transparent; border: 1px dashed var(--border); display: grid; place-items: center; color: var(--fg-2); }
   .tile.ghost { opacity: .4; }
@@ -97,6 +98,7 @@
 <body>
 <header class="topbar" id="topbar">
   <div class="roles" id="roles"></div>
+  <p id="howto" hidden>그림을 고르고 + 칸을 누르면 들어가요</p>
   <div class="acts">
     <div class="row"><a class="guide" id="guide" href="guide.html">적용 가이드</a><select id="ios" aria-label="배경화면 파일을 쓸 기기 버전" title="배경화면 파일을 쓸 iOS 버전, 또는 Android"><option value="ios27">iOS 27.0 ~ 27.2.1</option><option value="ios26">iOS 17 ~ 26.7</option><option value="android">Android</option></select>
       <button class="primary" id="tendies" title="잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요">배경화면 파일 만들기</button></div>
