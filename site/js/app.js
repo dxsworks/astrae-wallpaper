@@ -168,7 +168,7 @@ function marks() {
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
-  $('lite').hidden = AND() || ![...F, home[target]].some(k => k && (artOf(k) || {}).vt); $('lite').value = lite[target];
+  $('lite').hidden = AND() || ![...F, home[target], cur()].some(k => k && (artOf(k) || {}).vt); $('lite').value = lite[target];
   const how = !F.length ? '비어 있음' : own ? (AND() ? '영지선언 · Android에서는 안 돼요' : '영지선언 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl" data-short="잠금화면">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
