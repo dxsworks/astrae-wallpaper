@@ -5,7 +5,7 @@ import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
 import * as vt from './vt.js';
 
-const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드', android: '안드로이드 폰', androidpad: '안드로이드 패드' };
+const NAVY = [22, 30, 58], WHITE = [247, 249, 251], NAMES = { iphone: '아이폰', ipad: '아이패드', android: '안드로이드', androidpad: '안드로이드 태블릿' };
 const CH_OPEN = 0.3;       // character as a still picture: eyes open, cut-in bands not in yet
 const KEY = 'astrae-wallpaper:v1';
 // the chip on the picture saying it can be moved, until it first is (then never again in this browser)
