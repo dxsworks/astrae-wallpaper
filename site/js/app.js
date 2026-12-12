@@ -1,6 +1,6 @@
 // The screen: choose pictures / characters, place them, compose lock / swipe-up / home / AOD, preview, export.
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
-import { Dev, assemble, canvas, png, smooth, SOFT, VEIL, veil } from './caml.js';
+import { Dev, assemble, canvas, png, smooth, TIMING, SOFT, VEIL, veil } from './caml.js';
 import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
 import * as vt from './vt.js';
@@ -223,12 +223,13 @@ function character(id) {
     const e = { data: null };
     e.ready = (async () => {
       const j = await (await fetch(`assets/char/${id}/${target === 'iphone' ? 'ph' : 'pad'}.json`)).json();
-      j.tilt = smooth(j, cfg);                                         // switches like the pictures (caml.js)
+      j.android = smooth(j, cfg, TIMING.android);                      // eyes and cut-in timed apart for Android (caml.js)
+      j.tilt = smooth(j, cfg);
       const files = new Set([j.closed, j.open, ...[j.tilt, j.cutin].flatMap(f => Object.values(f.assets).map(a => a[0]))]);
       const im = new Map(await Promise.all([...files].map(async f => [f, await load('assets/char/' + f)])));
       const scene = f => ({ layers: parseLayers(f.layers), bind: bindings(f.props, f.parallax),
         image: n => { const a = f.assets[n]; return a ? { img: im.get(a[0]), crop: a[1] } : null; } });
-      return e.data = { j, image: f => im.get(f), tilt: scene(j.tilt), cutin: scene(j.cutin) };
+      return e.data = { j, image: f => im.get(f), tilt: scene(j.tilt), android: scene(j.android), cutin: scene(j.cutin) };
     })();
     e.ready.catch(() => chars.delete(key));
     chars.set(key, e);
@@ -579,13 +580,13 @@ async function android() {
     const c = C(own.k), j = c.j, images = {}, got = {};
     const tree = L => ({ n: L.name, w: L.w, h: L.h, x: L.x, y: L.y, ...(L.sc !== 1 ? { sc: L.sc } : {}), ...(L.op !== 1 ? { op: L.op } : {}),
       ...(L.clip ? { clip: 1 } : {}), ...(L.color ? { color: L.color.match(/\d+/g).map(Number) } : {}), ...(L.img ? { img: L.img } : {}),
-      ...(c.tilt.bind.par.has(L.name) ? { par: c.tilt.bind.par.get(L.name) } : {}), ...(L.kids.length ? { kids: L.kids.map(tree) } : {}) });
-    for (const [name, [file, crop]] of Object.entries(j.tilt.assets)) {
+      ...(c.android.bind.par.has(L.name) ? { par: c.android.bind.par.get(L.name) } : {}), ...(L.kids.length ? { kids: L.kids.map(tree) } : {}) });
+    for (const [name, [file, crop]] of Object.entries(j.android.assets)) {
       const f = 'ch_' + file.replace(/\//g, '_');
       if (!got[f]) got[f] = files[f] = new Uint8Array(await (await fetch('assets/char/' + file)).arrayBuffer());
       images[name] = crop ? [f, crop] : [f];
     }
-    character = { id: chOf(own.k), W: j.W, H: j.H, band: new Dev(target, model[target], cfg).band, range: cfg.range, layers: c.tilt.layers.map(tree), images };
+    character = { id: chOf(own.k), W: j.W, H: j.H, band: new Dev(target, model[target], cfg).band, range: cfg.range, layers: c.android.layers.map(tree), images };
   }
   const frames = [], whole = { size: size(), bandPicture: c => c };      // Android takes pictures at the model's size
   for (const [n, f] of F.entries()) {

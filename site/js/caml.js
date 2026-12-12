@@ -227,11 +227,13 @@ export function lens(d, dev, frames, pos, cfg) {
 }
 // A character's lock screen as make_tendies.py builds it (assets/char/<id>/*.json tilt), changed on the site (2026-12-12,
 // picked in char-drafts.html): the eyes-open picture fades in over the whole screen on either side, over FADE of tilt
-// around EYES (not through 6pt strips; over the pictures' whole switch, 0.05..0.15, both eyes showed too long), and the
-// cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt BARS_DONE (was cfg.range).
-export const EYES = 0.06, FADE = 0.04, BARS_DONE = 0.14, BARS_SPEED = 2.6;
-export function smooth(j, cfg) {
-  const f = j.tilt, d = new Doc(), { W, H } = j, a = EYES - FADE / 2, S = FADE;
+// around T.eyes (not through 6pt strips; over the pictures' whole switch, 0.05..0.15, both eyes showed too long), and the
+// cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt T.done (was cfg.range).
+// Tuned apart on phones (2026-12-12): with eyes 0.06 / done 0.14 an iPhone went too fast, an Android phone a little too
+// slow at 0.1 / 0.2. Android's numbers are scene tilt too; the app stretches them as it does the pictures' (RANGE).
+export const FADE = 0.04, BARS_SPEED = 2.6, TIMING = { ios: { eyes: 0.1, done: 0.2 }, android: { eyes: 0.08, done: 0.17 } };
+export function smooth(j, cfg, T = TIMING.ios) {
+  const f = j.tilt, d = new Doc(), { W, H } = j, a = T.eyes - FADE / 2, S = FADE;
   d.n = f.n;                                                            // new ids after the fragment's
   const open = s => {                                                   // opacity 0 at s * tilt <= a, 1 at >= a + S
     d.gyro(`Tilt Open ${s}`, 'x', 'opacity', (-s - a) / S, (s - a) / S, 'Background');
@@ -241,7 +243,7 @@ export function smooth(j, cfg) {
     children: [d.layer('Tilt Closed', W, H, W / 2, H / 2, { img: 'tilt_closed.png' }), open(1), open(-1)] });
   const at = (lo, hi, t) => lo + (hi - lo) * (t + 1) / 2;
   const bars = f.parallax.filter(p => !p[0].startsWith('Tilt ')).map(([n, ax, kp, lo, hi, v]) => {
-    const s = / P( |$)/.test(n) ? 1 : -1, u = t => s * (cfg.range + BARS_SPEED * (s * t - BARS_DONE));   // N: the mirror of P
+    const s = / P( |$)/.test(n) ? 1 : -1, u = t => s * (cfg.range + BARS_SPEED * (s * t - T.done));   // N: the mirror of P
     return [n, ax, kp, at(lo, hi, u(-1)), at(lo, hi, u(1)), v];
   });
   const assets = { 'tilt_open.png': [j.open], 'tilt_closed.png': [j.closed] };
