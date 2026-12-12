@@ -509,9 +509,9 @@ function count(kind, roles) {
   const pub = k => k && (artOf(k) || {}).mine ? 'mine' : k;      // your own pictures are counted as 'mine', nothing more
   const tx = fixedText() || filled().some(f => on(f.k));          // any text at all
   roles = Object.fromEntries(Object.entries(roles).map(([r, a]) => [r, a.map(pub)]));
-  const combo = kind === 'png' ? { png: roles.png, text: tx }
-    : kind === 'android' ? { lock: lens[target].map(k => isCh(k) ? null : pub(k)), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx }
-    : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: tx };
+  const anim = [...filled().map(f => f.k), home[target]].some(k => k && (artOf(k) || {}).vt);
+  const combo = kind === 'android' ? { lock: lens[target].map(k => isCh(k) ? null : pub(k)), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx }
+    : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: tx, ...(anim ? { q: +lite[target] } : {}) };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
 // a moving picture on the lock screen as its loop: JPEG frames at the screen's size (vt.FPS a second), taken one loop

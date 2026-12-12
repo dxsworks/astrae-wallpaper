@@ -9,7 +9,7 @@
   :root {
     --bg: #0B1120; --panel: #0F172A; --card: #1B2336; --muted: #272F42; --border: #334155; --fg: #F8FAFC; --fg-2: #94A3B8; --r: 8px;
     --grid: #1E293B; --axis: #334155;
-    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #a56be0;      /* file iOS 27 · file iOS 26 · PNG (validated on --panel) · Android file */
+    --s1: #338ced; --s2: #e76624; --s4: #a56be0;      /* file iOS 27 · file iOS 26 · Android file (validated on --panel) */
   }
   * { box-sizing: border-box; } [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 Inter, system-ui, "Malgun Gothic", sans-serif; }
@@ -74,14 +74,15 @@
   <div id="body">
     <p class="empty" id="msg">불러오는 중이에요.</p>
   </div>
-  <p class="note" id="note" hidden>방문자가 PNG나 배경화면 파일을 내려받을 때마다 고른 그림, 조합, 기종만 횟수로 셉니다. 누가 만들었는지는 기록하지 않습니다. 날짜는 한국 시간 기준입니다.</p>
+  <p class="note" id="note" hidden>방문자가 배경화면 파일이나 Android 구성 파일을 내려받을 때마다 고른 그림, 조합, 기종, 애니 화질만 횟수로 셉니다. 누가 만들었는지는 기록하지 않습니다. 날짜는 한국 시간 기준입니다.</p>
 </main>
 <script>
 // Dashboard of the counters kept by functions/api/made.js, for the site owner only (functions/api/stats.js checks a key). Names and thumbnails come from assets/config.json;
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
-const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['png', 'PNG 그림', '--s3'], ['android', '구성 파일 · Android', '--s4']];
-const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['home', '홈 화면'], ['aod', '꺼진 화면'], ['png', 'PNG']];
+const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['android', '구성 파일 · Android', '--s4']];
+const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['home', '홈 화면'], ['aod', '꺼진 화면']];
+const QUALITY = { 1: '상', 0.85: '중', 0.667: '하' };
 const num = n => n.toLocaleString('ko-KR');
 const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const svg = (tag, attrs = {}, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
@@ -155,7 +156,7 @@ function render() {
   tb.append(el('thead')); tb.tHead.append(el('tr')); for (const h of ['날짜', ...KINDS.map(k => k[1]), '합계']) tb.tHead.rows[0].append(el('th', {}, h));
   const tbody = el('tbody'); for (const r of [...cal].reverse()) { if (!r.sum) continue; const tr = el('tr'); tr.append(el('td', {}, md(r.day)), ...KINDS.map(k => el('td', r[k[0]] ? {} : { class: 'z' }, num(r[k[0]]))), el('td', {}, num(r.sum))); tbody.append(tr); }
   tb.append(tbody); const tw = el('div', { class: 'wrap' }); tw.append(tb); dt.append(tw);
-  dc.append(el('h2', {}, '날짜별 만든 횟수'), el('div', { class: 'sub' }, '하루에 내려받은 PNG와 배경화면 파일 수'), legend, plot, dt);
+  dc.append(el('h2', {}, '날짜별 만든 횟수'), el('div', { class: 'sub' }, '하루에 내려받은 배경화면 파일과 구성 파일 수'), legend, plot, dt);
   body.append(dc); daily(plot, cal); onresize = () => daily(plot, cal);
 
   // which pictures and characters, by the slot they were put in
@@ -167,7 +168,7 @@ function render() {
   }
   const ranked = [...use].sort((a, b) => b[1].sum - a[1].sum), most = ranked.length ? ranked[0][1].sum : 1;
   const ic = el('div', { class: 'card' }), it = el('table'); it.append(el('thead')); it.tHead.append(el('tr'));
-  for (const h of ['그림 · 캐릭터', ...ROLES.map(r => r[1]), '합계', '']) it.tHead.rows[0].append(el('th', {}, h));
+  for (const h of ['그림 · 영지선언', ...ROLES.map(r => r[1]), '합계', '']) it.tHead.rows[0].append(el('th', {}, h));
   const ib = el('tbody');
   for (const [, u] of ranked) {
     const k = u.k, tr = el('tr'), who = el('div', { class: 'who' }), bar = el('td', { class: 'bar' }), fill = el('i');
@@ -176,7 +177,7 @@ function render() {
     tr.append(td, ...ROLES.map(r => el('td', u[r[0]] ? {} : { class: 'z' }, num(u[r[0]] || 0))), el('td', {}, num(u.sum)), bar); ib.append(tr);
   }
   it.append(ib); const iw = el('div', { class: 'wrap' }); iw.append(it);
-  ic.append(el('h2', {}, '많이 쓴 그림과 캐릭터'), el('div', { class: 'sub' }, '어느 칸에 넣어서 만들었는지. 한 번 만들 때 여러 장이 들어가면 각각 셉니다'), ranked.length ? iw : el('p', { class: 'empty' }, '기록이 없어요.'));
+  ic.append(el('h2', {}, '많이 쓴 그림과 영지선언'), el('div', { class: 'sub' }, '어느 칸에 넣어서 만들었는지. 한 번 만들 때 여러 장이 들어가면 각각 셉니다'), ranked.length ? iw : el('p', { class: 'empty' }, '기록이 없어요.'));
 
   const mc = el('div', { class: 'card' }), mt = el('table'); mt.append(el('thead')); mt.tHead.append(el('tr'));
   for (const h of ['기종', '횟수', '']) mt.tHead.rows[0].append(el('th', {}, h));
@@ -191,10 +192,10 @@ function render() {
   body.append(combos(known));
 }
 
-// one row per exported composition: the five lock-screen slots (left tilt .. right tilt), swipe-up, AOD
+// one row per exported composition: the three lock-screen slots (left tilt .. right tilt), swipe-up, home, AOD
 function combos(known) {
   const card = el('div', { class: 'card' }), KIND = Object.fromEntries(KINDS.map(k => [k[0], k]));
-  const SHORT = { png: 'PNG', ios27: 'iOS 27', ios26: 'iOS 26 이하', android: 'Android' };
+  const SHORT = { ios27: 'iOS 27', ios26: 'iOS 26 이하', android: 'Android' };
   const pic = (id, cls = '') => {
     const k = id && known.get(id);
     if (!k) return el('span', { class: 's none' + cls, title: id === 'mine' ? '내 사진' : id ? '지금은 없는 그림' : '빈 칸' });
@@ -210,18 +211,16 @@ function combos(known) {
   }
   const rows = [...groups.values()].sort((a, b) => b.n - a.n || (b.last > a.last ? 1 : -1));
   const t = el('table', { class: 'combo' }); t.append(el('thead')); t.tHead.append(el('tr'));
-  for (const h of ['조합', '종류', '기종', '제목·문구', '횟수', '마지막']) t.tHead.rows[0].append(el('th', {}, h));
+  for (const h of ['조합', '종류', '기종', '제목·문구', '애니 화질', '횟수', '마지막']) t.tHead.rows[0].append(el('th', {}, h));
   const tb = el('tbody');
   for (const r of rows) {
     const c = r.c, tr = el('tr'), slots = el('div', { class: 'slots' });
-    if (c.png) { slots.append(el('span', { class: 'lb' }, 'PNG')); c.png.forEach(id => slots.append(pic(id))); }
-    else {
-      slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === (c.lock.length >> 1) ? ' mid' : '')));
-      slots.append(el('span', { class: 'gap' }), el('span', { class: 'lb' }, '밀기'), pic(c.unlock));
-      if (c.home) slots.append(el('span', { class: 'lb' }, '홈'), pic(c.home));
-      if (r.target === 'iphone') slots.append(el('span', { class: 'lb' }, 'AOD'), pic(c.aod));
-    }
-    const names = c.png ? c.png : [...c.lock.filter(Boolean), c.unlock, c.home, c.aod].filter(Boolean);
+    const android = Object.keys(r.kinds).every(k => k === 'android');      // Android has no swipe-up or AOD slot
+    slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === 1 ? ' mid' : '')));
+    if (!android) slots.append(el('span', { class: 'gap' }), el('span', { class: 'lb' }, '밀기'), pic(c.unlock));
+    if (c.home) slots.append(el('span', { class: 'lb' }, '홈'), pic(c.home));
+    if (r.target === 'iphone' && !android) slots.append(el('span', { class: 'lb' }, 'AOD'), pic(c.aod));
+    const names = [...c.lock.filter(Boolean), c.unlock, c.home, c.aod].filter(Boolean);
     slots.title = [...new Set(names.map(id => (known.get(id) || { name: id }).name))].join(', ');
     const td0 = el('td'); td0.append(slots);
     const td1 = el('td'), kinds = el('div', { class: 'kinds' });
@@ -232,11 +231,11 @@ function combos(known) {
     td1.append(kinds);
     const ms = Object.entries(r.models).sort((a, b) => b[1] - a[1]), label = m => ((cfg.models[r.target] || {})[m]) || m;
     const dev = el('td', { class: 'dev', title: ms.map(([m, n]) => `${label(m)} ${n}`).join(', ') }, `${r.target === 'ipad' ? '아이패드' : '아이폰'} ${label(ms[0][0])}${ms.length > 1 ? ` 외 ${ms.length - 1}` : ''}`);
-    tr.append(td0, td1, dev, el('td', {}, c.text ? '넣음' : '뺌'), el('td', {}, num(r.n)), el('td', {}, md(r.last)));
+    tr.append(td0, td1, dev, el('td', {}, c.text ? '넣음' : '뺌'), el('td', c.q ? {} : { class: 'z' }, QUALITY[c.q] || '없음'), el('td', {}, num(r.n)), el('td', {}, md(r.last)));
     tb.append(tr);
   }
   t.append(tb); const w = el('div', { class: 'wrap' }); w.append(t);
-  card.append(el('h2', {}, '내보낸 조합'), el('div', { class: 'sub' }, '많이 만든 순서. 잠금화면 다섯 칸은 왼쪽 기울임부터 오른쪽 기울임까지이고, 테두리가 있는 칸이 가운데예요. 기종 칸에 마우스를 올리면 기종별 횟수가 나와요'),
+  card.append(el('h2', {}, '내보낸 조합'), el('div', { class: 'sub' }, '많이 만든 순서. 잠금화면 세 칸은 왼쪽 기울임, 가운데(테두리), 오른쪽 기울임이에요. 애니 화질은 애니메이션을 넣었을 때만 나와요. 기종 칸에 마우스를 올리면 기종별 횟수가 나와요'),
     rows.length ? w : el('p', { class: 'empty' }, '기록이 없어요.'));
   return card;
 }
