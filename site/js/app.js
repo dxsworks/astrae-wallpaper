@@ -170,7 +170,7 @@ function marks() {
   $('textOn').checked = on(cur());
   $('howto').hidden = F.length > 0;                              // until the lock screen has a picture: how to put one in
   $('lite').hidden = AND() || ![...F, home[target], cur()].some(k => k && (artOf(k) || {}).vt); $('lite').value = lite[target];
-  const how = !F.length ? '비어 있음' : own ? (AND() ? '영지선언 · Android에서는 안 돼요' : '영지선언 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
+  const how = !F.length ? '비어 있음' : own ? '영지선언 · 기울이면 눈을 떠요' :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl" data-short="잠금화면">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 1) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 1)).join('') +
@@ -183,7 +183,6 @@ function marks() {
     const k = cur();
     if (L.includes(k)) return status('이미 잠금화면에 들어 있어요');
     if (isCh(k)) {       // a character goes to the centre and has the lock screen to itself
-      if (AND()) return status('Android 배경화면에는 영지선언을 넣을 수 없어요. 그림만 넣어 주세요');
       if (F.length) return status('영지선언은 잠금화면을 혼자 써요. 잠금화면 칸을 먼저 비워 주세요');
       if (clash(k, true)) return status('밀어 올릴 때·꺼진 화면에 다른 영지선언이 있어요. 먼저 빼 주세요');
       L[1] = k;
@@ -511,7 +510,7 @@ function count(kind, roles) {
   const tx = fixedText() || filled().some(f => on(f.k));          // any text at all
   roles = Object.fromEntries(Object.entries(roles).map(([r, a]) => [r, a.map(pub)]));
   const anim = [...filled().map(f => f.k), home[target]].some(k => k && (artOf(k) || {}).vt);
-  const combo = kind === 'android' ? { lock: lens[target].map(k => isCh(k) ? null : pub(k)), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx }
+  const combo = kind === 'android' ? { lock: lens[target].map(pub), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx }
     : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: tx, ...(anim ? { q: +lite[target] } : {}) };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
@@ -566,12 +565,27 @@ async function build(variant = $('ios').value) {
   return { ...made, ...await pack(made.doc, made.caml, made.dev, cfg, tpl, variant, t => status('만드는 중... ' + t)) };
 }
 // the composition of this device as the Android app's composition file: manifest.json (the shape of the local tool's
-// make_new.compose) + one PNG per lock picture, the text layer and the home picture. Characters are left out.
+// make_new.compose) + one PNG per lock picture, the text layer and the home picture. A character on the lock screen
+// goes in as its tilt scene (the layer tree sim.js draws, with its tilt bindings) and the pictures it cuts from.
 async function android() {
-  const F = filled().filter(f => !isCh(f.k));
-  if (!F.length) throw new Error('잠금화면에 그림을 한 장은 넣어 주세요');
+  const all = filled(), own = all.find(f => isCh(f.k)), F = all.filter(f => !isCh(f.k));
+  if (!all.length) throw new Error('잠금화면에 그림을 한 장은 넣어 주세요');
   status('만드는 중...');
   const files = {}, pic = async (k, name, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); files[name] = await png(V.ctx.canvas)(); return name; };
+  let character = null;
+  if (own) {
+    await need(own.k);
+    const c = C(own.k), j = c.j, images = {}, got = {};
+    const tree = L => ({ n: L.name, w: L.w, h: L.h, x: L.x, y: L.y, ...(L.sc !== 1 ? { sc: L.sc } : {}), ...(L.op !== 1 ? { op: L.op } : {}),
+      ...(L.clip ? { clip: 1 } : {}), ...(L.color ? { color: L.color.match(/\d+/g).map(Number) } : {}), ...(L.img ? { img: L.img } : {}),
+      ...(c.tilt.bind.par.has(L.name) ? { par: c.tilt.bind.par.get(L.name) } : {}), ...(L.kids.length ? { kids: L.kids.map(tree) } : {}) });
+    for (const [name, [file, crop]] of Object.entries(j.tilt.assets)) {
+      const f = 'ch_' + file.replace(/\//g, '_');
+      if (!got[f]) got[f] = files[f] = new Uint8Array(await (await fetch('assets/char/' + file)).arrayBuffer());
+      images[name] = crop ? [f, crop] : [f];
+    }
+    character = { id: chOf(own.k), W: j.W, H: j.H, band: new Dev(target, model[target], cfg).band, range: cfg.range, layers: c.tilt.layers.map(tree), images };
+  }
   const frames = [], whole = { size: size(), bandPicture: c => c };      // Android takes pictures at the model's size
   for (const [n, f] of F.entries()) {
     const e = { kind: 'picture', id: f.k, file: await pic(f.k, `normal${n + 1}_${f.k}.png`, baked(f.k)), pos: f.p }, m = await frames_(f.k, whole, baked(f.k));
@@ -592,10 +606,10 @@ async function android() {
   }
   if (fixedText()) files['text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
   const manifest = { target, size: size(), text: fixedText() ? 'text.png' : null,
-    normal: { effect: frames.length > 1 ? 'lenticular' : 'fixed', order: 'pos -2 (left tilt) .. 0 (centre, at rest) .. +2 (right tilt)', frames }, home: h };
+    normal: { effect: character ? 'character' : frames.length > 1 ? 'lenticular' : 'fixed', order: 'pos -1 (left tilt) .. 0 (centre, at rest) .. +1 (right tilt)', frames, character }, home: h };
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 1));
   status('압축하는 중...');
-  return { blob: await zip(files), F, home: h && h.id };
+  return { blob: await zip(files), F: all, home: h && h.id };
 }
 $('ios').onchange = () => { aodView = false; save(); show(); };
 $('tendies').onclick = () => working(async () => {

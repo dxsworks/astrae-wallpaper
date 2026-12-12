@@ -14,6 +14,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.hardware.Sensor;
@@ -135,6 +136,157 @@ public class LensWallpaper extends WallpaperService {
         Bitmap text, home;
         Anim[] anims;           // per lock picture: its loop, or null
         Anim homeAnim;          // the home picture's loop, or null
+        Ch ch;                  // a character on the lock screen instead of pictures, or null
+    }
+
+    /** A character's tilt scene: the site's sim.js render() for what make_tendies emits (CALayer / CATransformLayer
+     *  with bounds, position at the centre, a plain scale, group opacity, backgroundColor, masksToBounds, a picture or a
+     *  crop of one, and tilt bindings on translation and opacity). Points with y up; the scene's visible band covers
+     *  the screen, centred, as the site's sceneAt() places it. */
+    static class Ch {
+        static class Node {
+            float w, h, x, y, sc = 1, op = 1;
+            boolean clip;
+            int color;
+            boolean hasColor;
+            Bitmap img;
+            Rect crop;
+            float[][] par;      // per binding: axis (0 x, 1 y), what (0 translation.x, 1 translation.y, 2 opacity), lo, hi
+            Node[] kids = new Node[0];
+        }
+
+        final Node[] layers;
+        final float H, s, ox, oy, range;
+        final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), fill = new Paint();
+        final RectF dst = new RectF();
+        float t;
+
+        Ch(Src dir, JSONObject j, int w, int h) throws Exception {
+            JSONArray band = j.getJSONArray("band");
+            float bw = (float) (band.getDouble(2) - band.getDouble(0)), bh = (float) (band.getDouble(3) - band.getDouble(1));
+            float W = (float) j.getDouble("W");
+            H = (float) j.getDouble("H");
+            s = Math.max(w / bw, h / bh);
+            ox = (w - W * s) / 2;
+            oy = (h - H * s) / 2;
+            range = (float) j.getDouble("range");
+            JSONObject im = j.getJSONObject("images");
+            java.util.Map<String, Bitmap> pics = new java.util.HashMap<>();
+            java.util.Map<String, Object[]> imgs = new java.util.HashMap<>();
+            for (java.util.Iterator<String> it = im.keys(); it.hasNext(); ) {
+                String name = it.next();
+                JSONArray a = im.getJSONArray(name);
+                String f = a.getString(0);
+                if (!f.matches("[\\w.-]+")) throw new IOException("bad file name " + f);
+                Bitmap b = pics.get(f);
+                if (b == null) {
+                    try (InputStream in = dir.open(f)) { b = BitmapFactory.decodeStream(in); }
+                    if (b == null) throw new IOException("not a picture: " + f);
+                    pics.put(f, b);
+                }
+                Rect r = null;
+                if (a.length() > 1) {
+                    JSONArray c = a.getJSONArray(1);
+                    r = new Rect(c.getInt(0), c.getInt(1), c.getInt(2), c.getInt(3));
+                }
+                imgs.put(name, new Object[]{b, r});
+            }
+            JSONArray ls = j.getJSONArray("layers");
+            layers = new Node[ls.length()];
+            for (int i = 0; i < ls.length(); i++) layers[i] = node(ls.getJSONObject(i), imgs);
+        }
+
+        static Node node(JSONObject o, java.util.Map<String, Object[]> imgs) throws JSONException {
+            Node n = new Node();
+            n.w = (float) o.getDouble("w");
+            n.h = (float) o.getDouble("h");
+            n.x = (float) o.getDouble("x");
+            n.y = (float) o.getDouble("y");
+            n.sc = (float) o.optDouble("sc", 1);
+            n.op = (float) o.optDouble("op", 1);
+            n.clip = o.optInt("clip", 0) == 1;
+            JSONArray c = o.optJSONArray("color");
+            if (c != null) {
+                n.hasColor = true;
+                n.color = Color.rgb(c.getInt(0), c.getInt(1), c.getInt(2));
+            }
+            if (o.has("img")) {
+                Object[] e = imgs.get(o.getString("img"));
+                if (e != null) {
+                    n.img = (Bitmap) e[0];
+                    n.crop = (Rect) e[1];
+                }
+            }
+            JSONArray p = o.optJSONArray("par");
+            if (p != null) {
+                n.par = new float[p.length()][];
+                for (int i = 0; i < p.length(); i++) {
+                    JSONArray b = p.getJSONArray(i);
+                    String kp = b.getString(1);
+                    n.par[i] = new float[]{"y".equals(b.getString(0)) ? 1 : 0, kp.equals("opacity") ? 2 : kp.endsWith(".x") ? 0 : 1,
+                            (float) b.getDouble(2), (float) b.getDouble(3)};
+                }
+            }
+            JSONArray k = o.optJSONArray("kids");
+            if (k != null) {
+                n.kids = new Node[k.length()];
+                for (int i = 0; i < k.length(); i++) n.kids[i] = node(k.getJSONObject(i), imgs);
+            }
+            return n;
+        }
+
+        /** The scene at tilt t (-1 left .. +1 right, as iOS hands it to the wallpaper). */
+        void draw(Canvas c, float t) {
+            this.t = Math.max(-1, Math.min(1, t));
+            for (Node L : layers) draw(c, L, s, 0, 0);
+        }
+
+        static float clamp(float v) {
+            return Math.max(0, Math.min(1, v));
+        }
+
+        /** Parent-local point p -> s0 * p + (x0, y0) in scene px, y up; the screen has y down from the scene's top. */
+        void draw(Canvas c, Node L, float s0, float px0, float py0) {
+            float tx = 0, ty = 0, op = L.op;
+            if (L.par != null) for (float[] b : L.par) {
+                float v = b[2] + (b[3] - b[2]) * ((b[0] == 0 ? t : 0) + 1) / 2;
+                if (b[1] == 2) op = v;
+                else if (b[1] == 0) tx += v;
+                else ty += v;
+            }
+            op = clamp(op);
+            if (op <= 0) return;
+            float s1 = s0 * L.sc, x0 = px0 + s0 * (L.x + tx - L.sc * L.w / 2), y0 = py0 + s0 * (L.y + ty - L.sc * L.h / 2);
+            float bottom = oy + H * s;
+            int bx = Math.round(ox + x0), bx1 = Math.round(ox + x0 + s1 * L.w), by = Math.round(bottom - y0 - s1 * L.h), by1 = Math.round(bottom - y0);
+            int cw = c.getWidth(), chh = c.getHeight();
+            boolean off = bx1 <= 0 || by1 <= 0 || bx >= cw || by >= chh, empty = bx1 <= bx || by1 <= by;
+            if (L.clip && (off || empty)) return;
+            int save = -1, alpha = Math.round(op * 255);
+            if (op < 1 && L.kids.length > 0) save = c.saveLayerAlpha(0, 0, cw, chh, alpha);
+            int a = save >= 0 ? 255 : alpha;
+            if (!empty && !off) {
+                if (L.hasColor) {
+                    fill.setColor(L.color);
+                    fill.setAlpha(a);
+                    c.drawRect(bx, by, bx1, by1, fill);
+                }
+                if (L.img != null) {
+                    paint.setAlpha(a);
+                    dst.set(bx, by, bx1, by1);
+                    c.drawBitmap(L.img, L.crop, dst, paint);
+                }
+            }
+            if (L.kids.length > 0) {
+                if (L.clip) {
+                    c.save();
+                    c.clipRect(bx, by, bx1, by1);
+                }
+                for (Node k : L.kids) draw(c, k, s1, x0, y0);
+                if (L.clip) c.restore();
+            }
+            if (save >= 0) c.restoreToCount(save);
+        }
     }
 
     /** A moving picture's loop: JPEG bytes, decoded one frame at a time into the same bitmap. */
@@ -382,7 +534,8 @@ public class LensWallpaper extends WallpaperService {
                 return;
             }
             if (fade < 1) {
-                lens(c, s);
+                if (s.ch != null) s.ch.draw(c, tilt * s.ch.range / RANGE);     // the character is done by its range, as the lenticular by RANGE
+                else lens(c, s);
                 if (s.text != null) c.drawBitmap(s.text, 0, 0, null);
             }
             if (fade > 0) {
@@ -441,6 +594,23 @@ public class LensWallpaper extends WallpaperService {
                     man = readJson(in);
                 } catch (IOException e) {
                     continue;
+                }
+                JSONObject cj = man.getJSONObject("normal").optJSONObject("character");
+                if (cj != null) {                      // a character has the lock screen to itself
+                    s.ch = new Ch(dir, cj, w, h);
+                    if (!man.isNull("text")) s.text = cover(dir, man.getString("text"), w, h);
+                    String home = file(man, "home");
+                    if (home == null) {                // home screen: the character as the lock screen shows it at rest
+                        s.home = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                        Canvas hc = new Canvas(s.home);
+                        hc.drawColor(Color.BLACK);
+                        s.ch.draw(hc, 0);
+                    } else {
+                        s.home = cover(dir, home, w, h);
+                        s.homeAnim = anim(dir, man.getJSONObject("home").optJSONObject("anim"), man.optJSONArray("size"), w, h);
+                    }
+                    Log.i(TAG, man.optString("target") + ": character " + cj.optString("id") + ", " + w + "x" + h);
+                    return s;
                 }
                 JSONArray fr = man.getJSONObject("normal").getJSONArray("frames");
                 List<String> files = new ArrayList<>();
