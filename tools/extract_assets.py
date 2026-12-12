@@ -56,6 +56,31 @@ def pictures(tool):
     return cfg['models'], arts
 
 
+
+# Android phone sizes (site/js/app.js ANDROID) are not in the tool's model list: their text layers are drawn here with
+# the tool's own layout code (make_new.text_items / put, as make_new.overlays does) at those sizes.
+ANDROID = ('1080x2340', '1440x3120', '1080x2400', '1080x2520')
+
+
+def android_text(tool):
+    import numpy as np
+    sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
+    import make_new as M
+    T = M.text_layers()
+    for m in ANDROID:
+        if os.path.exists(os.path.join(OUT, f'text/ov_iphone_{m}.png')):
+            continue                                  # also an iPhone size (12·13 mini): copied from the tool already
+        W, H = (int(v) for v in m.split('x'))
+        blk, wht, msk = np.zeros((H, W, 3), np.float32), np.full((H, W, 3), 255, np.float32), np.zeros((H, W, 3), np.float32)
+        for name, c in M.text_items(W, H):
+            blk, wht, msk = M.put(blk, T, name, c), M.put(wht, T, name, c), M.put(msk, T, name, c, plain=True)
+        A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1)
+        C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
+        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_iphone_{m}.png'))
+        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_iphone_{m}.png'))
+        print('android text', m, flush=True)
+    os.chdir(here)
+
 # ---------------------------------------------------------------- .tendies skeleton
 def tag(v):
     """plist value -> JSON that keeps the types a binary plist distinguishes."""
@@ -199,6 +224,7 @@ if __name__ == '__main__':
     tool, gyro = os.path.abspath(a.tool), os.path.abspath(a.gyro)
     os.makedirs(OUT, exist_ok=True)
     models, arts = pictures(tool)
+    android_text(tool)
     template(gyro)
     chars, const = characters(tool, gyro, a.only)
     jdump(dict(models=models, arts=arts, chars=chars, **const), os.path.join(OUT, 'config.json'))

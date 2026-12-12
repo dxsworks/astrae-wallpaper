@@ -432,12 +432,12 @@ function device(V, S) {
   const box = (x, y, bw, bh, r) => { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, r); ctx.fill(); };
   const lock = !S.playing || S.aodView ? 1 : AND() ? 1 - S.p : unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : home[target] ?1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
   if (lock > 0) {
-    const now = new Date(), T = phone ? { d: 22, dy: 100, t: 96, ty: 170 } : { d: 24, dy: 78, t: 126, ty: 152 };
+    const now = new Date(), T = and ? { d: 18, dy: 200, t: 88, ty: 140, w: 400 } : phone ? { d: 22, dy: 100, t: 96, ty: 170 } : { d: 24, dy: 78, t: 126, ty: 152 };      // Android (One UI): date under a thinner clock
     ctx.globalAlpha = lock * (S.playing && S.aodView ? 0.6 : 0.95); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `600 ${T.d * pt}px system-ui, sans-serif`;
     const md = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }), wd = now.toLocaleDateString('ko-KR', { weekday: phone ? 'long' : 'short' });
     ctx.fillText(phone ? `${md} ${wd}` : `${md} (${wd})`, cx, T.dy * pt);
-    ctx.font = `600 ${T.t * pt}px system-ui, sans-serif`;
+    ctx.font = `${T.w || 600} ${T.t * pt}px system-ui, sans-serif`;
     ctx.fillText(now.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: false }), cx, T.ty * pt);
     if (phone && !(S.playing && S.aodView)) {
       ctx.globalAlpha = lock * 0.5; ctx.fillStyle = '#1c1c1e';
