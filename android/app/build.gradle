@@ -10,8 +10,8 @@ android {
         applicationId 'dev.astrae.livewallpaper'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '0.2'
+        versionCode 3
+        versionName '0.3'
     }
 
     // No pictures in the APK: the app loads a composition file made by the site (MainActivity). The local tool's own

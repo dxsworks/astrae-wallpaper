@@ -174,6 +174,7 @@ public class LensWallpaper extends WallpaperService {
         int loading;            // counts surface sizes, so a slow decode for an old size is dropped
         boolean haveG, sensing, visible, locked = true;
         float tilt, fade;       // fade: 0 = lock screen, 1 = home screen
+        float zero;             // the lean when the lock screen came on: tilt counts from it
         long fadeAt;
 
         final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -297,15 +298,19 @@ public class LensWallpaper extends WallpaperService {
             sensing = on;
             if (on) {
                 haveG = false;
+                tilt = 0;
                 sensors.registerListener(this, sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME);
             } else {
                 sensors.unregisterListener(this);
             }
         }
 
-        /** Left/right tilt = how far the screen's horizontal axis leans out of level; right edge down is positive. */
+        /** Left/right tilt = how far the screen's horizontal axis leans out of level, from how it leaned when the lock
+         *  screen came on (as iOS counts from the pose it starts in): the centre picture shows however the phone is held,
+         *  and either side can be reached. Right edge down is positive. */
         @Override
         public void onSensorChanged(SensorEvent e) {
+            boolean first = !haveG;
             float a = haveG ? 0.2f : 1;             // light smoothing against a shaking hand
             for (int i = 0; i < 3; i++) g[i] += a * (e.values[i] - g[i]);
             haveG = true;
@@ -319,6 +324,8 @@ public class LensWallpaper extends WallpaperService {
                 default: x = g[0];
             }
             float t = (float) Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -x / n)))) / FULL_TILT_DEG;
+            if (first) zero = t;
+            t -= zero;
             if (Math.abs(t - tilt) < 0.001f) return;
             tilt = t;
             if (fade < 1) draw();
