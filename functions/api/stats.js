@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
     env.DB.prepare(TABLE), env.DB.prepare(COMBOS),
     q("SELECT day, kind, SUM(n) n FROM made WHERE role = 'all' AND day >= ? GROUP BY day, kind ORDER BY day"),
     q("SELECT role, item, SUM(n) n FROM made WHERE role != 'all' AND day >= ? GROUP BY role, item"),
-    q("SELECT target, model, SUM(n) n FROM made WHERE role = 'all' AND day >= ? GROUP BY target, model"),
+    q("SELECT kind, target, model, SUM(n) n FROM made WHERE role = 'all' AND day >= ? GROUP BY kind, target, model"),
     q('SELECT kind, target, model, combo, SUM(n) n, MAX(day) last FROM combo WHERE day >= ? GROUP BY kind, target, model, combo ORDER BY n DESC, last DESC LIMIT 200'),
   ]);
   return json({ today: today(), since: days ? since : null, days: byDay.results, items: items.results, models: models.results, combos: combos.results });

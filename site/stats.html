@@ -80,6 +80,10 @@
 // Dashboard of the counters kept by functions/api/made.js, for the site owner only (functions/api/stats.js checks a key). Names and thumbnails come from assets/config.json;
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
+// the device: an Android file is made on the 안드로이드 / 태블릿 tab, sent with target iphone / ipad (phone / tablet)
+const ANDROID = { '1080x2340': '19.5:9', '1080x2400': '20:9', '1080x2520': '21:9', '2560x1600': '16:10', '2400x1600': '3:2' };   // app.js ANDROID
+const devName = (kind, target) => kind === 'android' ? (target === 'ipad' ? '안드로이드 태블릿' : '안드로이드') : target === 'ipad' ? '아이패드' : '아이폰';
+const modelName = (kind, target, m) => kind === 'android' ? ANDROID[m] || '기종 모름' : (cfg.models[target] || {})[m] || m;   // before the Android tabs an Android file carried an iPhone/iPad size
 const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['android', '구성 파일 · Android', '--s4']];
 const ROLES = [['lock', '잠금화면'], ['unlock', '밀어 올릴 때'], ['home', '홈 화면'], ['aod', '꺼진 화면']];
 const QUALITY = { 1: '상', 0.85: '중', 0.667: '하' };
@@ -139,8 +143,8 @@ function render() {
   $('span').textContent = `${md(from)} ~ ${md(data.today)}`;
 
   const kpis = el('div', { class: 'kpis' }), hero = el('div', { class: 'card kpi hero' });
-  const dev = { iphone: 0, ipad: 0 }; for (const m of data.models) if (m.target in dev) dev[m.target] += m.n;
-  hero.append(el('div', { class: 'lb' }, '만든 횟수'), el('div', { class: 'v' }, num(all)), el('div', { class: 'x' }, `아이폰 ${num(dev.iphone)} · 아이패드 ${num(dev.ipad)}`));
+  const dev = { '아이폰': 0, '아이패드': 0 }; for (const m of data.models) { const d = devName(m.kind, m.target); dev[d] = (dev[d] || 0) + m.n; }
+  hero.append(el('div', { class: 'lb' }, '만든 횟수'), el('div', { class: 'v' }, num(all)), el('div', { class: 'x' }, Object.entries(dev).filter(([d, n]) => n || !d.startsWith('안드로이드')).map(([d, n]) => `${d} ${num(n)}`).join(' · ')));
   kpis.append(hero);
   for (const k of KINDS) {
     const c = el('div', { class: 'card kpi' }), lb = el('div', { class: 'lb' }), key = el('span', { class: 'key' }); key.style.background = `var(${k[2]})`;
@@ -181,10 +185,12 @@ function render() {
 
   const mc = el('div', { class: 'card' }), mt = el('table'); mt.append(el('thead')); mt.tHead.append(el('tr'));
   for (const h of ['기종', '횟수', '']) mt.tHead.rows[0].append(el('th', {}, h));
-  const mb = el('tbody'), ms = [...data.models].sort((a, b) => b.n - a.n), mmax = ms.length ? ms[0].n : 1;
+  const byName = new Map();                   // one row per shown name: old Android records of different sizes are all 기종 모름
+  for (const m of data.models) { const name = `${devName(m.kind, m.target)} ${modelName(m.kind, m.target, m.model)}`; byName.set(name, (byName.get(name) || 0) + m.n); }
+  const mb = el('tbody'), ms = [...byName].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n), mmax = ms.length ? ms[0].n : 1;
   for (const m of ms) {
-    const label = ((cfg.models[m.target] || {})[m.model]) || m.model, tr = el('tr'), bar = el('td', { class: 'bar' }), fill = el('i'); fill.style.width = m.n / mmax * 100 + '%'; bar.append(fill);
-    tr.append(el('td', {}, `${m.target === 'ipad' ? '아이패드' : '아이폰'} ${label}`), el('td', {}, num(m.n)), bar); mb.append(tr);
+    const tr = el('tr'), bar = el('td', { class: 'bar' }), fill = el('i'); fill.style.width = m.n / mmax * 100 + '%'; bar.append(fill);
+    tr.append(el('td', {}, m.name), el('td', {}, num(m.n)), bar); mb.append(tr);
   }
   mt.append(mb); const mw = el('div', { class: 'wrap' }); mw.append(mt);
   mc.append(el('h2', {}, '기종'), el('div', { class: 'sub' }, '어떤 화면 크기로 만들었는지'), mw);
@@ -201,10 +207,10 @@ function combos(known) {
     if (!k) return el('span', { class: 's none' + cls, title: id === 'mine' ? '내 사진' : id ? '지금은 없는 그림' : '빈 칸' });
     return el('img', { class: 's' + cls, src: k.thumb, alt: k.name, title: k.name, loading: 'lazy' });
   };
-  const groups = new Map();                    // one row per device + composition; file kind and model are listed inside it
+  const groups = new Map();                    // one row per device (iOS and Android apart) + composition; file kind and model are listed inside it
   for (const r of data.combos || []) {
     let c; try { c = JSON.parse(r.combo); } catch (e) { continue; }
-    const key = r.target + ' ' + r.combo, g = groups.get(key) || { target: r.target, c, n: 0, last: '', kinds: {}, models: {} };
+    const os = r.kind === 'android' ? 'android' : 'ios', key = os + ' ' + r.target + ' ' + r.combo, g = groups.get(key) || { target: r.target, os, c, n: 0, last: '', kinds: {}, models: {} };
     g.n += r.n; if (r.last > g.last) g.last = r.last;
     g.kinds[r.kind] = (g.kinds[r.kind] || 0) + r.n; g.models[r.model] = (g.models[r.model] || 0) + r.n;
     groups.set(key, g);
@@ -215,7 +221,7 @@ function combos(known) {
   const tb = el('tbody');
   for (const r of rows) {
     const c = r.c, tr = el('tr'), slots = el('div', { class: 'slots' });
-    const android = Object.keys(r.kinds).every(k => k === 'android');      // Android has no swipe-up or AOD slot
+    const android = r.os === 'android';      // Android has no swipe-up or AOD slot
     slots.append(el('span', { class: 'lb' }, '잠금')); c.lock.forEach((id, i) => slots.append(pic(id, i === 1 ? ' mid' : '')));
     if (!android) slots.append(el('span', { class: 'gap' }), el('span', { class: 'lb' }, '밀기'), pic(c.unlock));
     if (c.home) slots.append(el('span', { class: 'lb' }, '홈'), pic(c.home));
@@ -229,8 +235,8 @@ function combos(known) {
       key.style.background = `var(${k[2]})`; tag.append(key, el('span', {}, `${SHORT[kind] || kind} ${num(n)}`)); kinds.append(tag);
     }
     td1.append(kinds);
-    const ms = Object.entries(r.models).sort((a, b) => b[1] - a[1]), label = m => ((cfg.models[r.target] || {})[m]) || m;
-    const dev = el('td', { class: 'dev', title: ms.map(([m, n]) => `${label(m)} ${n}`).join(', ') }, `${r.target === 'ipad' ? '아이패드' : '아이폰'} ${label(ms[0][0])}${ms.length > 1 ? ` 외 ${ms.length - 1}` : ''}`);
+    const ms = Object.entries(r.models).sort((a, b) => b[1] - a[1]), label = m => modelName(android ? 'android' : 'ios', r.target, m);
+    const dev = el('td', { class: 'dev', title: ms.map(([m, n]) => `${label(m)} ${n}`).join(', ') }, `${devName(android ? 'android' : 'ios', r.target)} ${label(ms[0][0])}${ms.length > 1 ? ` 외 ${ms.length - 1}` : ''}`);
     tr.append(td0, td1, dev, el('td', {}, c.text ? '넣음' : '뺌'), el('td', c.q ? {} : { class: 'z' }, QUALITY[c.q] || '없음'), el('td', {}, num(r.n)), el('td', {}, md(r.last)));
     tb.append(tr);
   }
