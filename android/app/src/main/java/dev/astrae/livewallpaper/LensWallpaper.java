@@ -167,7 +167,7 @@ public class LensWallpaper extends WallpaperService {
         final Handler main = new Handler(Looper.getMainLooper());
         final Paint fadePaint = new Paint(), edge = new Paint(), smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
         { edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
-        final float[] g = new float[3];
+        final float[] g = new float[3], rot = new float[9], rot0 = new float[9];
         SensorManager sensors;
         KeyguardManager keyguard;
         Scene scene;
@@ -299,33 +299,53 @@ public class LensWallpaper extends WallpaperService {
             if (on) {
                 haveG = false;
                 tilt = 0;
-                sensors.registerListener(this, sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME);
+                Sensor gyro = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);      // gyroscope + accelerometer
+                sensors.registerListener(this, gyro != null ? gyro : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME);
             } else {
                 sensors.unregisterListener(this);
             }
         }
 
-        /** Left/right tilt = how far the screen's horizontal axis leans out of level, from how it leaned when the lock
-         *  screen came on (as iOS counts from the pose it starts in): the centre picture shows however the phone is held,
-         *  and either side can be reached. Right edge down is positive. */
+        /** The screen's x axis in the phone's own axes, whichever way the screen is turned. */
+        float[] screenX() {
+            switch (getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRotation()) {
+                case Surface.ROTATION_90: return new float[]{0, -1, 0};
+                case Surface.ROTATION_180: return new float[]{-1, 0, 0};
+                case Surface.ROTATION_270: return new float[]{0, 1, 0};
+                default: return new float[]{1, 0, 0};
+            }
+        }
+
+        /** Left/right tilt, counted from the pose the lock screen came on in (as iOS counts from the pose it starts in):
+         *  the centre picture shows however the phone is held, and either side can be reached. Right edge away (or down)
+         *  is positive. With a gyroscope: the turn about the screen's upright axis, the way a lenticular card is turned,
+         *  measured the same however far the phone leans back. Without one: how far the screen's horizontal axis leans
+         *  out of level, which barely changes for that turn while the phone is held upright. */
         @Override
         public void onSensorChanged(SensorEvent e) {
             boolean first = !haveG;
-            float a = haveG ? 0.2f : 1;             // light smoothing against a shaking hand
-            for (int i = 0; i < 3; i++) g[i] += a * (e.values[i] - g[i]);
             haveG = true;
-            float n = (float) Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
-            if (n < 1) return;
-            float x;                                // gravity along the screen's x axis, whichever way the screen is turned
-            switch (getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRotation()) {
-                case Surface.ROTATION_90: x = -g[1]; break;
-                case Surface.ROTATION_180: x = -g[0]; break;
-                case Surface.ROTATION_270: x = g[1]; break;
-                default: x = g[0];
+            float[] sx = screenX();
+            float t;
+            if (e.sensor.getType() == Sensor.TYPE_GAME_ROTATION_VECTOR) {
+                SensorManager.getRotationMatrixFromVector(rot, e.values);         // phone axes -> world
+                if (first) System.arraycopy(rot, 0, rot0, 0, 9);
+                float[] v = new float[3];                                          // the screen's x axis now, in the axes the phone had at the start
+                for (int k = 0; k < 3; k++)
+                    for (int i = 0; i < 3; i++)
+                        v[k] += rot0[3 * i + k] * (rot[3 * i] * sx[0] + rot[3 * i + 1] * sx[1] + rot[3 * i + 2] * sx[2]);
+                float x = v[0] * sx[0] + v[1] * sx[1] + v[2] * sx[2];
+                t = (float) Math.toDegrees(Math.atan2(-v[2], x)) / FULL_TILT_DEG;
+            } else {
+                float a = first ? 1 : 0.2f;             // light smoothing against a shaking hand
+                for (int i = 0; i < 3; i++) g[i] += a * (e.values[i] - g[i]);
+                float n = (float) Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+                if (n < 1) return;
+                float x = g[0] * sx[0] + g[1] * sx[1];  // gravity along the screen's x axis
+                t = (float) Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -x / n)))) / FULL_TILT_DEG;
+                if (first) zero = t;
+                t -= zero;
             }
-            float t = (float) Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -x / n)))) / FULL_TILT_DEG;
-            if (first) zero = t;
-            t -= zero;
             if (Math.abs(t - tilt) < 0.001f) return;
             tilt = t;
             if (fade < 1) draw();
