@@ -248,7 +248,11 @@ export function smooth(j, cfg, T = TIMING.ios) {
   });
   const assets = { 'tilt_open.png': [j.open], 'tilt_closed.png': [j.closed] };
   for (const n in f.assets) if (!/__tilt_(s\d+|closed)\.png$/.test(n)) assets[n] = f.assets[n];
-  return { n: d.n, layers: [card, ...f.layers.slice(1)], parallax: [...d.parallax, ...bars], props: f.props, assets };
+  // the bars keep moving past done, BARS_SPEED times as far as they used to: their black and their edge's window run out
+  // (at tilt ~0.76 on an iPhone the picture showed again). Four times as long, away from the band, they hold to tilt 1.
+  const long = L => L.replace(/(name="Bar (Top|Bottom) [PN] (?:Black|Line Win)" bounds="0 0 [\d.]+ )([\d.]+)(" position="[\d.-]+ )([\d.-]+)/g,
+    (_, a, side, h, b, y) => `${a}${g(4 * h)}${b}${g(+y + (side === 'Top' ? 1.5 : -1.5) * h)}`);
+  return { n: d.n, layers: [card, ...f.layers.slice(1).map(long)], parallax: [...d.parallax, ...bars], props: f.props, assets };
 }
 // AOD veil: iOS draws the always-on clock white, so a light picture behind it buries it. In the sleep state only, the
 // top of the screen darkens from the edge down and fades back to the picture below the clock, like a sky at dusk
