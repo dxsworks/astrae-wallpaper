@@ -62,6 +62,8 @@ public class LensWallpaper extends WallpaperService {
     static final float EDGE = 0.256f;   // soft edge of the sweep, share of the screen width (the site's caml.js SOFT 1.6 x config.json band 0.16)
     // Android only. iOS hands the wallpaper a tilt of -1..+1 without saying which angle 1 is; a quarter turn is assumed.
     static final float FULL_TILT_DEG = 90f;
+    static final long SETTLE_MS = 1000;         // after the screen comes on, how long "at rest" follows the phone
+    static final float SETTLE_TAU_MS = 200;     // how closely it follows meanwhile
     static final long FADE_MS = 350;    // lock picture -> home picture once the keyguard is gone
     static final long TICK_MS = 1000 / 15;   // how often a moving picture is looked at (the site makes 15 frames a second)
     static final String TAG = "LensWallpaper";
@@ -326,7 +328,8 @@ public class LensWallpaper extends WallpaperService {
         int loading;            // counts surface sizes, so a slow decode for an old size is dropped
         boolean haveG, sensing, visible, locked = true;
         float tilt, fade;       // fade: 0 = lock screen, 1 = home screen
-        float zero;             // the lean when the lock screen came on: tilt counts from it
+        float zero;             // the reading at rest: tilt counts from it
+        long senseAt, lastNs;   // when the tilt started being read (uptime ms), the last reading's time (ns)
         long fadeAt;
 
         final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -451,6 +454,7 @@ public class LensWallpaper extends WallpaperService {
             if (on) {
                 haveG = false;
                 tilt = 0;
+                senseAt = SystemClock.uptimeMillis();
                 Sensor gyro = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);      // gyroscope + accelerometer
                 sensors.registerListener(this, gyro != null ? gyro : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME);
             } else {
@@ -481,7 +485,7 @@ public class LensWallpaper extends WallpaperService {
             float t;
             if (e.sensor.getType() == Sensor.TYPE_GAME_ROTATION_VECTOR) {
                 SensorManager.getRotationMatrixFromVector(rot, e.values);         // phone axes -> world
-                if (first) System.arraycopy(rot, 0, rot0, 0, 9);
+                if (first) System.arraycopy(rot, 0, rot0, 0, 9);          // the reference; zero below says where at rest is
                 float[] v = new float[3];                                          // the screen's x axis now, in the axes the phone had at the start
                 for (int k = 0; k < 3; k++)
                     for (int i = 0; i < 3; i++)
@@ -495,9 +499,14 @@ public class LensWallpaper extends WallpaperService {
                 if (n < 1) return;
                 float x = g[0] * sx[0] + g[1] * sx[1];  // gravity along the screen's x axis
                 t = (float) Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, -x / n)))) / FULL_TILT_DEG;
-                if (first) zero = t;
-                t -= zero;
             }
+            // At rest = the pose the phone settles in after the screen comes on, not the first reading: the phone is
+            // often still being lifted (and turned) then. For SETTLE_MS the zero follows the reading, then it stays.
+            if (first) zero = t;
+            else if (SystemClock.uptimeMillis() - senseAt < SETTLE_MS)
+                zero += (t - zero) * Math.min(1, (e.timestamp - lastNs) / 1e6f / SETTLE_TAU_MS);
+            lastNs = e.timestamp;
+            t -= zero;
             if (Math.abs(t - tilt) < 0.001f) return;
             tilt = t;
             if (fade < 1) draw();
