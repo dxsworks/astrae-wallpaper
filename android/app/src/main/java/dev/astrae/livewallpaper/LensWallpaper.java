@@ -57,7 +57,7 @@ import java.util.List;
  */
 public class LensWallpaper extends WallpaperService {
     // make_tendies.py
-    static final float RANGE = 0.27f;   // tilt (0..1) by which the outermost lock picture is reached (make_tendies RANGE; 0.21 switched too soon on a phone)
+    static final float RANGE = 0.45f;   // tilt (0..1) by which the outermost lock picture is reached (0.21, then 0.27 still switched much sooner than an iPhone)
     static final float SWEEP = 0.5f;    // share of one position's tilt stretch that the sweep to the next picture takes (the site's config.json sweep)
     static final float EDGE = 0.256f;   // soft edge of the sweep, share of the screen width (the site's caml.js SOFT 1.6 x config.json band 0.16)
     // Android only. iOS hands the wallpaper a tilt of -1..+1 without saying which angle 1 is; a quarter turn is assumed.
