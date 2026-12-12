@@ -30,6 +30,11 @@ def main(debug):
     built = os.path.join(proj, 'app', 'build', 'outputs', 'apk', kind, f'app-{kind}.apk')
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     shutil.copyfile(built, OUT)
+    # what the app compares itself with to offer an update (MainActivity.checkUpdate)
+    gradle = open(os.path.join(proj, 'app', 'build.gradle'), encoding='utf-8').read()
+    code, name = re.search(r'versionCode (\d+)', gradle).group(1), re.search(r"versionName '([^']+)'", gradle).group(1)
+    with open(os.path.join(os.path.dirname(OUT), 'version.json'), 'w', encoding='utf-8') as f:
+        f.write(f'{{"code": {code}, "name": "{name}", "apk": "{os.path.basename(OUT)}"}}\n')
     print(f'saved {os.path.relpath(OUT, ROOT)} ({kind}, {os.path.getsize(OUT) / 1e6:.1f}MB)')
 
 

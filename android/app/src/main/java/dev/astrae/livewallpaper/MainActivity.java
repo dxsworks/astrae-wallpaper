@@ -4,7 +4,14 @@ import android.app.Activity;
 import android.app.WallpaperManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
+import android.app.PendingIntent;
+import android.os.Build;
+import android.provider.Settings;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -27,6 +34,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -37,6 +46,9 @@ import java.util.zip.ZipInputStream;
 public class MainActivity extends Activity {
     static final int PICK = 1;
     static final long MAX_BYTES = 200L << 20;     // a composition is at most a few tens of MB; refuse anything far bigger
+    static final String SITE = "https://astrae-wallpaper.pages.dev/android/";   // version.json and the APK (tools/build_apk.py)
+    static final String INSTALLED = "dev.astrae.livewallpaper.INSTALLED";
+    Button update;              // shown when the site has a newer version
     TextView state;
     LinearLayout previews;      // the loaded composition as pictures: the lock screen at rest, and the home screen if it has its own
     float dp;
@@ -67,8 +79,11 @@ public class MainActivity extends Activity {
         Button set = new Button(this);
         set.setText("배경화면으로 지정");
         set.setOnClickListener(v -> setWallpaper());
-        for (android.view.View v : new android.view.View[]{title, state, previews, pick, set}) root.addView(v);
+        update = new Button(this);
+        update.setVisibility(android.view.View.GONE);
+        for (android.view.View v : new android.view.View[]{title, state, previews, pick, set, update}) root.addView(v);
         setContentView(root);
+        checkUpdate();
 
         Uri u = getIntent().getData();
         if (Intent.ACTION_VIEW.equals(getIntent().getAction()) && u != null) load(u);
@@ -192,6 +207,97 @@ public class MainActivity extends Activity {
         File[] kids = f.listFiles();
         if (kids != null) for (File k : kids) wipe(k);
         f.delete();
+    }
+
+    /** Ask the site for its version; if it is newer than this one, show a button that installs it. */
+    void checkUpdate() {
+        new Thread(() -> {
+            try {
+                JSONObject v = new JSONObject(new String(LensWallpaper.readAll(open(SITE + "version.json")), "UTF-8"));
+                long mine = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                if (v.getLong("code") <= mine) return;
+                String apk = SITE + v.optString("apk", "astrae-wallpaper.apk");
+                runOnUiThread(() -> {
+                    update.setText("새 버전 " + v.optString("name") + " 받기");
+                    update.setOnClickListener(b -> install(apk));
+                    update.setVisibility(android.view.View.VISIBLE);
+                });
+            } catch (Exception e) {
+                // offline or no version file: nothing to offer
+            }
+        }).start();
+    }
+
+    static InputStream open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url + (url.endsWith(".json") ? "?t=" + System.currentTimeMillis() : "")).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(30000);
+        c.setUseCaches(false);
+        if (c.getResponseCode() != 200) throw new IllegalStateException("HTTP " + c.getResponseCode());
+        return c.getInputStream();
+    }
+
+    /** Download the APK into an install session; Android then asks the user to confirm the update. */
+    void install(String apk) {
+        if (!getPackageManager().canRequestPackageInstalls()) {        // first time: the user lets this app install updates
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        update.setEnabled(false);
+        update.setText("새 버전 받는 중...");
+        new Thread(() -> {
+            String err = null;
+            try {
+                PackageInstaller pi = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                p.setAppPackageName(getPackageName());
+                int id = pi.createSession(p);
+                try (PackageInstaller.Session s = pi.openSession(id)) {
+                    try (InputStream in = open(apk); OutputStream out = s.openWrite("app.apk", 0, -1)) {
+                        byte[] buf = new byte[1 << 16];
+                        for (int r; (r = in.read(buf)) > 0; ) out.write(buf, 0, r);
+                        s.fsync(out);
+                    }
+                    Intent done = new Intent(INSTALLED).setPackage(getPackageName());
+                    s.commit(PendingIntent.getBroadcast(this, id, done, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender());
+                }
+            } catch (Exception e) {
+                err = e.getMessage();
+            }
+            String fe = err;
+            runOnUiThread(() -> {
+                update.setEnabled(true);
+                update.setText(fe == null ? "설치 화면을 여는 중..." : "새 버전을 받지 못했어요. 다시 눌러 주세요");
+            });
+        }).start();
+    }
+
+    /** The install session's answer: Android's confirmation screen to show, or that it failed. */
+    final BroadcastReceiver installed = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else if (st != PackageInstaller.STATUS_SUCCESS) {
+                update.setText("설치하지 못했어요. 다시 눌러 주세요");
+            }
+        }
+    };
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        IntentFilter f = new IntentFilter(INSTALLED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installed, f, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(installed, f);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        unregisterReceiver(installed);
     }
 
     void setWallpaper() {

@@ -73,7 +73,7 @@ python tools/build_apk.py            # 배포용: 고정 키로 서명해 site/a
 python tools/build_apk.py --debug    # 시험용: 이 PC의 디버그 키
 ```
 
-`site/android/`는 빌드 결과라 git에 넣지 않는다. 배포 전에 위 명령을 먼저 돌린다. 서명 키는 저장소 밖에 둔다: `C:\Android\gradle\gradle.properties`에 `ASTRAE_STORE_FILE`, `ASTRAE_KEY_ALIAS`, `ASTRAE_STORE_PASSWORD`, `ASTRAE_KEY_PASSWORD`. 키를 잃으면 이미 설치한 사람은 앱을 지우고 다시 설치해야 한다.
+`site/android/`는 빌드 결과라 git에 넣지 않는다. `build_apk.py`는 APK 옆에 `version.json`(build.gradle의 versionCode·versionName)도 쓴다. 앱(0.14부터)은 열릴 때 공개 주소의 이 파일을 읽어 자기보다 높으면 "새 버전 받기" 버튼을 보이고, 누르면 APK를 PackageInstaller 세션에 받아 Android의 업데이트 확인을 띄운다. 그래서 새 APK를 올릴 때는 versionCode를 올려야 한다. 배포 전에 위 명령을 먼저 돌린다. 서명 키는 저장소 밖에 둔다: `C:\Android\gradle\gradle.properties`에 `ASTRAE_STORE_FILE`, `ASTRAE_KEY_ALIAS`, `ASTRAE_STORE_PASSWORD`, `ASTRAE_KEY_PASSWORD`. 키를 잃으면 이미 설치한 사람은 앱을 지우고 다시 설치해야 한다.
 
 확인(2026-12-11, 에뮬레이터 Android 15, 1080x2400): 사이트에서 아이폰 구성(그림 3장 + 홈 그림)을 zip으로 만들어 앱에서 불러오고, 배경화면 지정 → 잠금화면에서 가속도 값을 바꿔 가운데·왼쪽·띠·오른쪽 그림, 잠금 해제 후 홈 그림, 다른 zip을 다시 불러왔을 때 홈 그림이 바뀌는 것까지 봤다. 실기기는 아직이다.
 
