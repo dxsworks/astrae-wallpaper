@@ -229,9 +229,9 @@ export function lens(d, dev, frames, pos, cfg) {
 // picked in char-drafts.html): the eyes-open picture fades in over the whole screen on either side, over FADE of tilt
 // around T.eyes (not through 6pt strips; over the pictures' whole switch, 0.05..0.15, both eyes showed too long), and the
 // cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt T.done (was cfg.range).
-// Tuned apart on phones (2026-12-12): with eyes 0.06 / done 0.14 an iPhone went too fast, an Android phone a little too
-// slow at 0.1 / 0.2. Android's numbers are scene tilt too; the app stretches them as it does the pictures' (RANGE).
-export const FADE = 0.04, BARS_SPEED = 2.6, TIMING = { ios: { eyes: 0.1, done: 0.2 }, android: { eyes: 0.08, done: 0.17 } };
+// Tuned apart on phones (2026-12-12): with eyes 0.06 / done 0.14 an iPhone went too fast (0.1 / 0.2 still too), an
+// Android phone a little too slow at 0.1 / 0.2. Android's numbers are scene tilt too; the app stretches them as it does the pictures' (RANGE).
+export const FADE = 0.04, BARS_SPEED = 2.6, TIMING = { ios: { eyes: 0.14, done: 0.24 }, android: { eyes: 0.08, done: 0.17 } };
 export function smooth(j, cfg, T = TIMING.ios) {
   const f = j.tilt, d = new Doc(), { W, H } = j, a = T.eyes - FADE / 2, S = FADE;
   d.n = f.n;                                                            // new ids after the fragment's
