@@ -612,7 +612,16 @@ async function android() {
   return { blob: await zip(files), F: all, home: h && h.id };
 }
 $('ios').onchange = () => { aodView = false; save(); show(); };
-$('tendies').onclick = () => working(async () => {
+$('tendies').onclick = () => {
+  if (!lens[target][1]) {                    // an empty centre: holding the phone still shows two pictures split down the middle
+    status('가운데 칸에 그림을 넣어 주세요. 폰을 똑바로 들었을 때 보이는 그림이에요');
+    const t = document.querySelector('.tile.mid');
+    if (t) { t.classList.remove('need'); void t.offsetWidth; t.classList.add('need'); }
+    return;
+  }
+  make();
+};
+const make = () => working(async () => {
   if (AND()) {
     const out = await android();
     download(out.blob, `astrae_${target}_android.zip`);

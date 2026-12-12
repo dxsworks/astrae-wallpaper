@@ -64,6 +64,8 @@
   .tile.full:hover i, .tile.full:focus-visible i { opacity: 1; }
   .tile.mid { border-color: var(--accent); color: var(--accent); }          /* centre = what you see holding the phone still */
   .tile.mid.full { outline: 2px solid var(--accent); }
+  .tile.need { animation: need .5s ease-in-out 3; }                    /* the centre is empty: where to put a picture */
+  @keyframes need { 50% { background: var(--accent); color: var(--on-accent); transform: scale(1.12); } }
 
   .topbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; padding: 8px 20px; background: var(--panel); border-bottom: 1px solid var(--muted); }
   .topbar .acts { margin-left: auto; align-self: flex-end; display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
