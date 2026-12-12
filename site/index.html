@@ -131,6 +131,48 @@
     footer { background: none; border: 0; padding: 20px 0 0; }
     #status { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; max-width: none; }
   }
+  /* phone, the look: fewer boxes and lines, a size smaller, and the room that saves goes to the preview */
+  @media (max-width: 760px) {
+    .topbar { background: transparent; border: 0; padding: 12px 16px 2px; }
+    .rl::before { font-size: 11px; font-weight: 500; letter-spacing: .02em; color: #94A3B8b0; }
+    .tile { border: 1px solid #ffffff14; background: #ffffff06; border-radius: 9px; color: #ffffff66; }
+    .tile svg { width: 14px; height: 14px; stroke-width: 1.6; }
+    .tile.mid { border-color: #22C55E99; color: var(--accent); }
+    .tile.full { border: 0; }
+    canvas { box-shadow: 0 10px 30px #0008; }
+    #hint { background: #0009; backdrop-filter: blur(6px); color: #fffc; }
+    #bar { padding: 10px 16px 6px; }
+    #bar label, #bar button, #bar select { background: transparent; border: 1px solid #ffffff1a; border-radius: 999px; color: var(--fg); }
+    #bar label { color: var(--fg-2); }
+    #bar button.on { background: var(--fg); color: var(--panel); border-color: var(--fg); }
+    .tabs { background: transparent; padding: 0; gap: 0; border-radius: 0; margin: 4px 16px 0; border-bottom: 1px solid #ffffff12; }
+    .tabs button { background: transparent; color: var(--fg-2); border-radius: 0; font-weight: 500; }
+    .tabs button.on { background: transparent; color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--fg); }
+    .scroll { padding: 14px 16px 24px; }
+    .thumbs { gap: 8px; }
+    .thumbs button { border-radius: 10px; }
+    .thumbs img { opacity: .82; }
+    #arts .add { border: 1px dashed #ffffff24; }
+    #devTab .seg { background: #ffffff08; }
+    .topbar .acts { background: linear-gradient(#0B112000, var(--bg) 28%); border-top: 0; padding-top: 16px; }
+    .acts .row > select { background: transparent; border-color: #ffffff1a; border-radius: 999px; }
+    .acts .primary { border-radius: 999px; }
+    body { font-size: 13px; }
+    .roles { gap: 10px; } .tiles { gap: 4px; }
+    .tile { width: 32px; }
+    #bar label, #bar button, #bar select { height: 32px; font-size: 12px; }
+    #bar button, #bar select { padding: 0 12px; }
+    #bar input[type=range] { width: 88px; }
+    .tabs button { height: 34px; font-size: 12.5px; }
+    #arts, #vts { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #chars { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    #devTab .seg button { height: 34px; } #devTab select { height: 36px; }
+    body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+    .topbar .acts { padding: 12px 16px calc(8px + env(safe-area-inset-bottom)); }
+    .acts .row > select { height: 38px; font-size: 12px; }
+    .acts .primary { height: 38px; font-size: 13px; }
+    canvas { max-height: 48dvh; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
