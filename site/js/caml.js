@@ -227,11 +227,11 @@ export function lens(d, dev, frames, pos, cfg) {
 }
 // A character's lock screen as make_tendies.py builds it (assets/char/<id>/*.json tilt), changed on the site (2026-12-12,
 // picked in char-drafts.html): the eyes-open picture fades in over the whole screen on either side, over FADE of tilt
-// around the middle of the pictures' switch (not through 6pt strips; the whole switch, 0.1, showed both eyes too long),
-// and the cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt BARS_DONE (was cfg.range).
-export const FADE = 0.04, BARS_DONE = 0.2, BARS_SPEED = 2.6;
+// around EYES (not through 6pt strips; over the pictures' whole switch, 0.05..0.15, both eyes showed too long), and the
+// cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt BARS_DONE (was cfg.range).
+export const EYES = 0.06, FADE = 0.04, BARS_DONE = 0.14, BARS_SPEED = 2.6;
 export function smooth(j, cfg) {
-  const f = j.tilt, d = new Doc(), { W, H } = j, [[, b]] = bounds([-1, 0, 1], cfg), a = b - FADE / 2, S = FADE;
+  const f = j.tilt, d = new Doc(), { W, H } = j, a = EYES - FADE / 2, S = FADE;
   d.n = f.n;                                                            // new ids after the fragment's
   const open = s => {                                                   // opacity 0 at s * tilt <= a, 1 at >= a + S
     d.gyro(`Tilt Open ${s}`, 'x', 'opacity', (-s - a) / S, (s - a) / S, 'Background');
