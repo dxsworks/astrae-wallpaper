@@ -132,7 +132,7 @@ public class LensWallpaper extends WallpaperService {
     static class Scene {
         long stamp;
         int w, h;
-        Bitmap[] frames;        // lock pictures, left tilt .. right tilt
+        Bitmap[] frames;        // lock pictures, pos -1 .. +1 (+1 shows on a left tilt, as on an iPhone)
         float[] bs;             // tilt at the middle of each switch
         float s;                // tilt span of one switch
         Bitmap text, home;
@@ -237,7 +237,7 @@ public class LensWallpaper extends WallpaperService {
             return n;
         }
 
-        /** The scene at tilt t (-1 left .. +1 right, as iOS hands it to the wallpaper). */
+        /** The scene at tilt t (-1 .. +1 as iOS hands it to the wallpaper: + is a left tilt). */
         void draw(Canvas c, float t) {
             this.t = Math.max(-1, Math.min(1, t));
             for (Node L : layers) draw(c, L, s, 0, 0);
@@ -328,6 +328,8 @@ public class LensWallpaper extends WallpaperService {
         int loading;            // counts surface sizes, so a slow decode for an old size is dropped
         boolean haveG, sensing, visible, locked = true;
         float tilt, fade;       // fade: 0 = lock screen, 1 = home screen
+        // tilt is + for a right tilt; iOS hands the wallpaper + for a LEFT tilt (on an iPhone, tilting left brings in the
+        // last lock picture from the right), so the scenes get -tilt and Android does what an iPhone does
         float zero;             // the reading at rest: tilt counts from it
         long senseAt, lastNs;   // when the tilt started being read (uptime ms), the last reading's time (ns)
         long fadeAt;
@@ -543,7 +545,7 @@ public class LensWallpaper extends WallpaperService {
                 return;
             }
             if (fade < 1) {
-                if (s.ch != null) s.ch.draw(c, tilt * s.ch.range / RANGE);     // the character is done by its range, as the lenticular by RANGE
+                if (s.ch != null) s.ch.draw(c, -tilt * s.ch.range / RANGE);     // the character is done by its range, as the lenticular by RANGE
                 else lens(c, s);
                 if (s.text != null) c.drawBitmap(s.text, 0, 0, null);
             }
@@ -564,7 +566,7 @@ public class LensWallpaper extends WallpaperService {
             int n = s.bs.length, base = 0;
             float[] a = new float[n];
             for (int j = 0; j < n; j++) {
-                a[j] = Math.max(0, Math.min(1, (tilt - (s.bs[j] - s.s / 2)) / s.s));
+                a[j] = Math.max(0, Math.min(1, (-tilt - (s.bs[j] - s.s / 2)) / s.s));
                 if (a[j] >= 1) base = j + 1;                             // already whole: hides what is below
             }
             pic(c, s, base);
