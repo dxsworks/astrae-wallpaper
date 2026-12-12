@@ -56,6 +56,7 @@
   .slots .s { width: 30px; height: 30px; border-radius: 5px; background: var(--card); flex: none; object-fit: cover; }
   .slots .s.mid { outline: 2px solid var(--fg-2); outline-offset: 1px; }
   .slots .s.none { background: transparent; border: 1px dashed var(--border); }
+  .slots .s.mine { display: grid; place-items: center; font-size: 9px; line-height: 1.1; text-align: center; color: var(--fg-2); }
   .slots .gap { width: 10px; } .slots .lb { color: var(--fg-2); font-size: 11px; margin: 0 2px 0 4px; }
   .tag { display: inline-flex; gap: 5px; align-items: center; color: var(--fg-2); }
   .kinds { display: flex; gap: 4px 12px; justify-content: flex-end; flex-wrap: wrap; } .combo td.dev { color: var(--fg-2); }
@@ -230,7 +231,8 @@ function combos(known) {
   const SHORT = { ios27: 'iOS 27', ios26: 'iOS 26 이하', android: 'Android' };
   const pic = (id, cls = '') => {
     const k = id && known.get(id);
-    if (!k) return el('span', { class: 's none' + cls, title: id === 'mine' ? '내 사진' : id ? '지금은 없는 그림' : '빈 칸' });
+    if (id === 'mine') return el('span', { class: 's mine' + cls, title: '내 사진' }, '내 사진');
+    if (!k) return el('span', { class: 's none' + cls, title: id ? '지금은 없는 그림' : '빈 칸' });
     return el('img', { class: 's' + cls, src: k.thumb, alt: k.name, title: k.name, loading: 'lazy' });
   };
   const groups = new Map();                    // one row per device (iOS and Android apart) + composition; file kind and model are listed inside it
@@ -279,8 +281,8 @@ async function load() {
   try {
     if (!cfg) {
       cfg = await (await fetch('assets/config.json')).json();
-      for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))      // moving pictures
-        cfg.arts.push({ id: v.id, label: '애니메이션 ' + v.label, thumb: `assets/vt/${v.id}/thumb.jpg` });
+      for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))      // moving pictures: the site counts them as vt30004v (older records vt30004)
+        for (const id of [v.id, v.id + 'v']) cfg.arts.push({ id, label: '애니메이션 ' + v.label, thumb: `assets/vt/${v.id}/thumb.jpg` });
     }
     const r = await fetch('api/stats' + (days ? '?days=' + days : ''), { headers: { 'x-stats-key': localStorage.getItem(KEY) || '' } });
     if (r.status === 401) { locked(localStorage.getItem(KEY) ? '키가 맞지 않아요.' : ''); return; }
