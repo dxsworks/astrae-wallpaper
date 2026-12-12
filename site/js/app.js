@@ -23,7 +23,7 @@ const lens = { ipad: Array(3).fill(null), iphone: Array(3).fill(null) };
 const unlock = { ipad: null, iphone: null };                  // key shown while swiping up, or null = not used
 const aod = { ipad: null, iphone: null };                     // key for the always-on display, or null = same as the lock screen
 const home = { ipad: null, iphone: null };                    // picture for the home screen (comes in at the end of the swipe), or null
-const lite = { ipad: '0.8', iphone: '1' };                    // moving pictures' frame size (상 1, 중 0.8, 하 2/3): full size ran an iPad wallpaper out of memory (JetsamEvent)
+const lite = { ipad: '0.85', iphone: '1' };                   // moving pictures' frame size (상 1, 중 0.85, 하 2/3): full size ran an iPad wallpaper out of memory (JetsamEvent)
 const text = { ipad: {}, iphone: {} };                        // title and lines per picture: key -> false when turned off
 const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(id);
 const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
@@ -78,8 +78,8 @@ function restore() {
     if (T === false) for (const k of [...lens[t], aod[t]]) if (k) text[t][k] = false;        // saved when it was one switch for all
     else if (T && typeof T === 'object') for (const k in T) if (T[k] === false && known(k)) text[t][k] = false;
     aod.ipad = null;
-    const q = { 0.5: '0.667' }[(j.lite || {})[t]] || (j.lite || {})[t];      // 하 was 1/2 at first
-    if (['1', '0.8', '0.667'].includes(q)) lite[t] = q;
+    const q = { 0.5: '0.667', 0.8: '0.85' }[(j.lite || {})[t]] || (j.lite || {})[t];      // 하 was 1/2 at first, 중 0.8
+    if (['1', '0.85', '0.667'].includes(q)) lite[t] = q;
   }
 }
 const changed = () => { save(); show(); };
