@@ -71,15 +71,16 @@
   .row > button { white-space: nowrap; } .row > select { width: auto; }
   #status { position: fixed; right: 16px; top: calc(var(--top, 120px) + 8px); width: 304px; max-width: calc(100vw - 32px); z-index: 5; margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--card); border: 1px solid var(--border); padding: 10px; border-radius: var(--r); max-height: 120px; overflow: auto; box-shadow: 0 8px 24px #0008; }
 
-  main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; gap: 12px; padding: 16px; }
   #what { color: var(--fg-2); font-size: 13px; } #what:empty { display: none; }
   canvas { max-width: min(100%, calc(100vw - 370px)); max-height: calc(100vh - 130px - var(--top, 120px) - var(--foot, 36px)); border-radius: 4px; box-shadow: 0 0 0 1px var(--muted), 0 12px 40px #0009; cursor: grab; background: #000; touch-action: none; }
   canvas.drag { cursor: grabbing; } canvas.fixed { cursor: default; }
-  #hint { margin-top: -62px; position: relative; pointer-events: none; padding: 6px 12px; border-radius: 999px; background: #000b; color: #fff; font-size: 12px; white-space: nowrap; }  /* sits on the bottom of the picture */
+  #hint { margin: -62px 0 20px; position: relative; pointer-events: none; padding: 6px 12px; border-radius: 999px; background: #000b; color: #fff; font-size: 12px; white-space: nowrap; }  /* sits on the bottom of the picture */
   canvas.device { background: transparent; box-shadow: none; border-radius: 0; filter: drop-shadow(0 12px 30px #000a); }
   #bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; min-height: 36px; }
   #bar label { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: 13px; background: var(--card); padding: 0 12px; height: 36px; border-radius: var(--r); }
   #bar input[type=range] { width: 150px; }
+  #bar select { width: auto; }
   #bar output { width: 40px; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
   footer { flex: none; padding: 8px 20px; background: var(--panel); border-top: 1px solid var(--muted); color: var(--fg-2); font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
   a.guide { font-size: 13px; color: var(--fg-2); text-underline-offset: 3px; white-space: nowrap; } a.guide:hover { color: var(--fg); }
@@ -98,7 +99,6 @@
   <div class="roles" id="roles"></div>
   <div class="acts">
     <div class="row"><a class="guide" id="guide" href="guide.html">적용 가이드</a><select id="ios" aria-label="배경화면 파일을 쓸 기기 버전" title="배경화면 파일을 쓸 iOS 버전, 또는 Android"><option value="ios27">iOS 27.0 ~ 27.2.1</option><option value="ios26">iOS 17 ~ 26.7</option><option value="android">Android</option></select>
-      <select id="lite" hidden aria-label="애니메이션 화질" title="애니메이션을 담는 화질. 낮출수록 메모리를 덜 써요. 배경화면이 혼자 꺼졌다 켜지면 낮춰 주세요"><option value="1">애니 화질 상</option><option value="0.667">애니 화질 중</option><option value="0.5">애니 화질 하</option></select>
       <button class="primary" id="tendies" title="잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요">배경화면 파일 만들기</button></div>
   </div>
 </header>
@@ -131,8 +131,8 @@
   <div id="bar">
     <label id="zoomBox" title="드래그: 이동 · 휠이나 두 손가락: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
     <button id="reset">처음 위치</button>
-    <button id="grid">격자</button>
     <label id="textBox" class="switch" title="이 그림에 제목(Astrae Oratio), 세로 문구, 라이선스를 얹어요. 그림마다 따로 정해요"><input type="checkbox" id="textOn">제목·문구</label>
+    <select id="lite" hidden aria-label="애니메이션 화질" title="애니메이션을 담는 화질. 낮출수록 메모리를 덜 써요. 배경화면이 혼자 꺼졌다 켜지면 낮춰 주세요"><option value="1">애니 화질 상</option><option value="0.667">애니 화질 중</option><option value="0.5">애니 화질 하</option></select>
     <label id="tiltBox" title="그림 위에서 마우스를 좌우로 움직여도 돼요">기울이기 <input type="range" id="tilt" min="-1" max="1" step="0.005" value="0"></label>
     <label id="swipeBox"><span id="swipeLabel">컷인</span> <input type="range" id="swipe" min="0" max="1" step="0.005" value="0"><output id="sv"></output></label>
     <button id="aodView">꺼진 화면</button>

@@ -13,7 +13,7 @@ const HINT = 'astrae-wallpaper:moved';
 let moved = (() => { try { return !!localStorage.getItem(HINT); } catch (e) { return false; } })();
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const CLOSE = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></i>';
-let cfg, tpl, target = 'iphone', art, ch = null, grid = false, playing = false, aodView = false, chrome = true, busy = false;
+let cfg, tpl, target = 'iphone', art, ch = null, playing = false, aodView = false, chrome = true, busy = false;
 // everything below is per device. A "key" is a picture id, or 'ch:<id>' for a character.
 let model = {}, rects = { ipad: {}, iphone: {} };            // rects[target][art] = [x, y, w, h] in source px (only pictures you moved)
 // lock screen: three positions, [1] = centre (seen holding the phone still), [0] = tilted left, [2] = tilted right; null = empty.
@@ -199,7 +199,7 @@ function marks() {
   });
   // which view controls apply to what is on screen
   const edit = !ch && !playing;
-  $('zoomBox').hidden = $('reset').hidden = $('grid').hidden = !edit; $('textBox').hidden = playing;
+  $('zoomBox').hidden = $('reset').hidden = !edit; $('textBox').hidden = playing;
   if (!HAS_AOD()) aodView = false;
   $('swipeBox').hidden = !(playing ? (unlock[target] && !AND() || home[target]) && !aodView : ch);
   $('swipeLabel').textContent = playing ? (AND() ? '잠금 해제' : '밀어 올리기') : '컷인 진행';
@@ -207,7 +207,7 @@ function marks() {
   $('tendies').title = AND() ? '잠금화면·홈 화면 구성을 Android 앱이 읽는 구성 파일(.zip)로 받아요' : '잠금화면·밀어 올릴 때·꺼진 화면 구성을 효과가 들어간 배경화면 파일(.tendies)로 받아요';
   $('tiltBox').hidden = !(playing && !aodView && (F.length > 1 || own));
   $('aodView').hidden = !playing || !HAS_AOD(); $('aodView').classList.toggle('on', aodView);
-  $('grid').classList.toggle('on', grid); $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
+  $('chrome').classList.toggle('on', chrome); cv.classList.toggle('device', chrome);
   cv.classList.toggle('fixed', !edit);
   $('hint').hidden = !edit || moved;
   $('tendies').disabled = busy; $('tendies').textContent = busy ? '만드는 중...' : '배경화면 파일 만들기';
@@ -370,7 +370,7 @@ function lockScreen(V, t) {    // the lock screen at tilt t (-1 left .. +1 right
     o.ctx.globalCompositeOperation = 'destination-in'; o.ctx.fillStyle = g; o.ctx.fillRect(0, 0, V.w, V.h); ctx.drawImage(o.ctx.canvas, 0, 0);
   });
 }
-// S = { playing, aodView, p: swipe / cut-in progress, tilt, grid, chrome, preview: on the screen, not an export }
+// S = { playing, aodView, p: swipe / cut-in progress, tilt, chrome, preview: on the screen, not an export }
 function paint(V, S) {
   const ctx = V.ctx; ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, V.w, V.h);
@@ -388,14 +388,9 @@ function paint(V, S) {
     else if (home[target] && S.p > cfg.home_at) still(V, home[target], false, (S.p - cfg.home_at) / (1 - cfg.home_at));   // the end of the swipe: home screen
   } else if (ch) { flat(V, C('ch:' + ch), true); cutin(V, C('ch:' + ch), S.p); }
   else { still(V, art); if (on(art)) words(V, art); }
-  if (S.grid) {
-    ctx.strokeStyle = 'rgba(255,80,80,.5)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (const f of [1 / 3, 1 / 2, 2 / 3]) { ctx.moveTo(V.w * f, 0); ctx.lineTo(V.w * f, V.h); ctx.moveTo(0, V.h * f); ctx.lineTo(V.w, V.h * f); }
-    ctx.stroke();
-  }
   if (S.chrome) device(V, S);
 }
-const state = () => ({ playing, aodView, p: +$('swipe').value, tilt: +$('tilt').value, grid, chrome, preview: true });
+const state = () => ({ playing, aodView, p: +$('swipe').value, tilt: +$('tilt').value, chrome, preview: true });
 function draw() {
   paint(view(cv), state());
   const z = hMax() / R()[3];
@@ -465,7 +460,6 @@ cv.onwheel = e => { e.preventDefault(); if (!editing()) return; const b = cv.get
 $('zoom').oninput = e => { zoomAt(+e.target.value); used(); };
 $('swipe').oninput = $('tilt').oninput = draw;
 $('reset').onclick = () => { delete rects[target][art]; save(); marks(); draw(); };
-$('grid').onclick = () => { grid = !grid; marks(); draw(); };
 $('chrome').onclick = () => { chrome = !chrome; marks(); draw(); };
 $('model').onchange = e => { model[target] = e.target.value; changed(); };
 addEventListener('keydown', e => {
@@ -499,7 +493,7 @@ async function working(fn) {
 }
 // what is on screen as one picture at the device's resolution, without the device frame
 function picture() {
-  const c = canvas(...size()); paint(view(c), { ...state(), grid: false, chrome: false, preview: false }); return c;
+  const c = canvas(...size()); paint(view(c), { ...state(), chrome: false, preview: false }); return c;
 }
 // anonymous count of what was made (functions/api/made.js): which pictures in which slot, nothing about the person
 function count(kind, roles) {
@@ -543,7 +537,7 @@ function shrink(im, q) { const c = canvas(Math.round(im.width * q), Math.round(i
 async function aodVeil() {           // the veil's darkness for this composition's sleep state, or 0 (no AOD on iPad and Android)
   if (!HAS_AOD()) return 0;
   for (const k of [...filled().map(f => f.k), aod[target]]) if (k) await need(k);
-  const S = { playing: true, aodView: true, p: 0, tilt: 0, grid: false, chrome: false, preview: false };
+  const S = { playing: true, aodView: true, p: 0, tilt: 0, chrome: false, preview: false };
   paint(view(canvas(...size())), S); return S.veil;
 }
 async function build(variant = $('ios').value) {
@@ -610,6 +604,7 @@ $('tendies').onclick = () => working(async () => {
 });
 
 new ResizeObserver(() => document.documentElement.style.setProperty('--top', $('topbar').offsetHeight + 'px')).observe($('topbar'));
+new ResizeObserver(() => document.documentElement.style.setProperty('--foot', document.querySelector('footer').offsetHeight + 'px')).observe(document.querySelector('footer'));
 // for checking the result against the Python tool (DEVELOP.md "확인"): the assembled file, its layout, a rendering of its CAML
 window.astrae = {
   build, android, picture, layout: () => JSON.parse(localStorage.getItem(KEY)),
