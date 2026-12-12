@@ -181,7 +181,9 @@
   body.full #bar, body.full #what, body.full #hint { display: none !important; }
   body.full canvas { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
   body.full #full { position: fixed; top: calc(12px + env(safe-area-inset-top)); }
-  @media (hover: none) { .thumbs img { opacity: 1; } }       /* a touch screen has no hover to light a tile up: all at full */
+  @media (hover: none) { .thumbs img { opacity: 1; } }
+  /* iPhone/iPad Safari draws a filtered canvas at 1 pixel per CSS pixel, so the preview came out blurred on a 3x screen */
+  @media (hover: none), (max-width: 760px) { canvas.device { filter: none; } }       /* a touch screen has no hover to light a tile up: all at full */
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
