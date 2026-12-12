@@ -272,7 +272,7 @@ const ovUrl = kind => `assets/text/${kind}_${target}_${model[mt()]}.png`;
 let token = 0;
 async function show() {
   const my = ++token; marks();
-  const [W, H] = size(), p = Math.min(1, (isBig() ? 2800 : 1400) / Math.max(W, H)), k = target + model[mt()];      // big view: the screen's own pixels
+  const k = target + model[mt()];
   const keys = [art, cur(), ...lens[target], unlock[target], aod[target], home[target]];
   try {
     if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
@@ -284,7 +284,7 @@ async function show() {
   // characters are heavy (each ~100 MB decoded): keep only the ones on screen or in the composition
   const keep = new Set(keys.filter(isCh).map(q => target + chOf(q)));
   for (const q of chars.keys()) if (!keep.has(q)) chars.delete(q);
-  cv.width = Math.round(W * p); cv.height = Math.round(H * p); realSize(); draw(); play();
+  pixels(); draw(); play();
 }
 // a moving picture on the screen plays while it is there (the editing view shows what is picked)
 let ticking = 0;
@@ -305,7 +305,13 @@ function realSize() {
   const s = Math.min(...(isBig() ? [model[mt()]] : Object.keys(models())).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
   const [w, h] = inch(model[mt()]); cv.style.width = w * s + 'px'; cv.style.height = h * s + 'px';
 }
-addEventListener('resize', () => cfg && realSize());
+// The canvas holds exactly the screen pixels it covers (CSS size x devicePixelRatio, at most the file's own size).
+// A bigger canvas shrunk on screen came out soft on phones, the clock too, and only looked right when pinched in.
+function pixels() {
+  realSize(); const [W, H] = size(), p = Math.min(1, parseFloat(cv.style.width) * devicePixelRatio / W), w = Math.round(W * p);
+  if (cv.width === w) return false; cv.width = w; cv.height = Math.round(H * p); return true;
+}
+addEventListener('resize', () => cfg && pixels() && draw());
 
 // same rule as make_new.fit: keep centre and height, force the canvas aspect, stay inside the picture
 function fit(r, id = art) {
