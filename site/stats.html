@@ -59,7 +59,23 @@
   .slots .gap { width: 10px; } .slots .lb { color: var(--fg-2); font-size: 11px; margin: 0 2px 0 4px; }
   .tag { display: inline-flex; gap: 5px; align-items: center; color: var(--fg-2); }
   .kinds { display: flex; gap: 4px 12px; justify-content: flex-end; flex-wrap: wrap; } .combo td.dev { color: var(--fg-2); }
+  .more { font: inherit; font-size: 13px; color: var(--fg); background: var(--muted); border: 0; border-radius: var(--r); height: 34px; padding: 0 14px; margin-top: 10px; cursor: pointer; }
+  .who small { display: none; }
   @media (max-width: 860px) { .kpis { grid-template-columns: 1fr 1fr; } .kpi.hero { grid-column: 1 / -1; } .two { grid-template-columns: 1fr; } main { padding: 16px 14px 48px; } }
+  /* phone: the kinds side by side under the total, the picture table without its per-slot columns (they move under the name),
+     each composition as a small block instead of a wide row */
+  @media (max-width: 600px) {
+    header { padding: 10px 14px; } main { padding: 12px 10px 40px; gap: 12px; } .card { padding: 14px; }
+    .kpis { grid-template-columns: repeat(3, 1fr); gap: 8px; } .kpi.hero .v { font-size: 40px; } .kpi .v { font-size: 20px; } .kpi .lb { font-size: 12px; align-items: flex-start; } .kpi .lb .key { margin-top: 4px; }
+    .items td.r, .items th.r, .items td.bar, .items th.bar { display: none; } .who small { display: block; color: var(--fg-2); font-size: 12px; white-space: normal; } .who { white-space: normal; align-items: flex-start; }
+    .bar { min-width: 60px; }
+    .combo thead { display: none; } .combo, .combo tbody { display: block; }
+    .combo tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--grid); }
+    .combo td { display: block; border: 0; padding: 0; text-align: left; white-space: normal; } .combo td.pics { grid-column: 1 / -1; }
+    .combo td.n, .combo td.last { text-align: right; } .combo td[data-l]::before { content: attr(data-l) ' '; color: var(--fg-2); }
+    .combo td.k { order: 1; } .combo td.n { order: 2; } .combo td.dev { order: 3; } .combo td.last { order: 4; } .combo td.t { order: 5; } .combo td.q { order: 6; }
+    .kinds { justify-content: flex-start; } tr:hover td { background: none; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -91,6 +107,13 @@ const num = n => n.toLocaleString('ko-KR');
 const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const svg = (tag, attrs = {}, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
+function more(card, tbody, n) {               // the first n rows, the rest behind a button (the lists grow with every export)
+  const rest = [...tbody.rows].slice(n); if (!rest.length) return;
+  for (const r of rest) r.hidden = true;
+  const all = tbody.rows.length, b = el('button', { class: 'more', type: 'button' }, `전체 ${all}개 보기`);
+  b.onclick = () => { const open = rest[0].hidden; for (const r of rest) r.hidden = !open; b.textContent = open ? '접기' : `전체 ${all}개 보기`; };
+  card.append(b);
+}
 const KEY = 'astrae-wallpaper:stats-key';
 let cfg, data, days = 30;
 
@@ -171,17 +194,19 @@ function render() {
     const u = use.get(k.name) || { sum: 0, k }; u[r.role] = (u[r.role] || 0) + r.n; u.sum += r.n; use.set(k.name, u);
   }
   const ranked = [...use].sort((a, b) => b[1].sum - a[1].sum), most = ranked.length ? ranked[0][1].sum : 1;
-  const ic = el('div', { class: 'card' }), it = el('table'); it.append(el('thead')); it.tHead.append(el('tr'));
-  for (const h of ['그림 · 영지선언', ...ROLES.map(r => r[1]), '합계', '']) it.tHead.rows[0].append(el('th', {}, h));
+  const ic = el('div', { class: 'card' }), it = el('table', { class: 'items' }); it.append(el('thead')); it.tHead.append(el('tr'));
+  for (const [i, h] of ['그림 · 영지선언', ...ROLES.map(r => r[1]), '합계', ''].entries()) it.tHead.rows[0].append(el('th', i && i <= ROLES.length ? { class: 'r' } : i > ROLES.length + 1 ? { class: 'bar' } : {}, h));
   const ib = el('tbody');
   for (const [, u] of ranked) {
     const k = u.k, tr = el('tr'), who = el('div', { class: 'who' }), bar = el('td', { class: 'bar' }), fill = el('i');
-    who.append(el('img', { src: k.thumb, alt: '', loading: 'lazy' }), el('span', {}, k.name)); const td = el('td'); td.append(who);
+    const nm = el('span', {}, k.name); nm.append(el('small', {}, ROLES.filter(r => u[r[0]]).map(r => `${r[1]} ${num(u[r[0]])}`).join(' · ')));
+    who.append(el('img', { src: k.thumb, alt: '', loading: 'lazy' }), nm); const td = el('td'); td.append(who);
     fill.style.width = u.sum / most * 100 + '%'; bar.append(fill);
-    tr.append(td, ...ROLES.map(r => el('td', u[r[0]] ? {} : { class: 'z' }, num(u[r[0]] || 0))), el('td', {}, num(u.sum)), bar); ib.append(tr);
+    tr.append(td, ...ROLES.map(r => el('td', { class: u[r[0]] ? 'r' : 'r z' }, num(u[r[0]] || 0))), el('td', {}, num(u.sum)), bar); ib.append(tr);
   }
   it.append(ib); const iw = el('div', { class: 'wrap' }); iw.append(it);
   ic.append(el('h2', {}, '많이 쓴 그림과 영지선언'), el('div', { class: 'sub' }, '어느 칸에 넣어서 만들었는지. 한 번 만들 때 여러 장이 들어가면 각각 셉니다'), ranked.length ? iw : el('p', { class: 'empty' }, '기록이 없어요.'));
+  more(ic, ib, 8);
 
   const mc = el('div', { class: 'card' }), mt = el('table'); mt.append(el('thead')); mt.tHead.append(el('tr'));
   for (const h of ['기종', '횟수', '']) mt.tHead.rows[0].append(el('th', {}, h));
@@ -194,6 +219,7 @@ function render() {
   }
   mt.append(mb); const mw = el('div', { class: 'wrap' }); mw.append(mt);
   mc.append(el('h2', {}, '기종'), el('div', { class: 'sub' }, '어떤 화면 크기로 만들었는지'), mw);
+  more(mc, mb, 6);
   const two = el('div', { class: 'two' }); two.append(ic, mc); body.append(two);
   body.append(combos(known));
 }
@@ -228,8 +254,8 @@ function combos(known) {
     if (r.target === 'iphone' && !android) slots.append(el('span', { class: 'lb' }, 'AOD'), pic(c.aod));
     const names = [...c.lock.filter(Boolean), c.unlock, c.home, c.aod].filter(Boolean);
     slots.title = [...new Set(names.map(id => (known.get(id) || { name: id }).name))].join(', ');
-    const td0 = el('td'); td0.append(slots);
-    const td1 = el('td'), kinds = el('div', { class: 'kinds' });
+    const td0 = el('td', { class: 'pics' }); td0.append(slots);
+    const td1 = el('td', { class: 'k' }), kinds = el('div', { class: 'kinds' });
     for (const [kind, n] of Object.entries(r.kinds).sort((a, b) => b[1] - a[1])) {
       const k = KIND[kind] || [kind, kind, '--fg-2'], tag = el('span', { class: 'tag' }), key = el('span', { class: 'key' });
       key.style.background = `var(${k[2]})`; tag.append(key, el('span', {}, `${SHORT[kind] || kind} ${num(n)}`)); kinds.append(tag);
@@ -237,12 +263,14 @@ function combos(known) {
     td1.append(kinds);
     const ms = Object.entries(r.models).sort((a, b) => b[1] - a[1]), label = m => modelName(android ? 'android' : 'ios', r.target, m);
     const dev = el('td', { class: 'dev', title: ms.map(([m, n]) => `${label(m)} ${n}`).join(', ') }, `${devName(android ? 'android' : 'ios', r.target)} ${label(ms[0][0])}${ms.length > 1 ? ` 외 ${ms.length - 1}` : ''}`);
-    tr.append(td0, td1, dev, el('td', {}, c.text ? '넣음' : '뺌'), el('td', c.q ? {} : { class: 'z' }, QUALITY[c.q] || '없음'), el('td', {}, num(r.n)), el('td', {}, md(r.last)));
+    tr.append(td0, td1, dev, el('td', { class: 't', 'data-l': '제목·문구' }, c.text ? '넣음' : '뺌'), el('td', { class: c.q ? 'q' : 'q z', 'data-l': '애니 화질' }, QUALITY[c.q] || '없음'),
+      el('td', { class: 'n', 'data-l': '횟수' }, num(r.n)), el('td', { class: 'last', 'data-l': '마지막' }, md(r.last)));
     tb.append(tr);
   }
   t.append(tb); const w = el('div', { class: 'wrap' }); w.append(t);
   card.append(el('h2', {}, '내보낸 조합'), el('div', { class: 'sub' }, '많이 만든 순서. 잠금화면 세 칸은 왼쪽 기울임, 가운데(테두리), 오른쪽 기울임이에요. 애니 화질은 애니메이션을 넣었을 때만 나와요. 기종 칸에 마우스를 올리면 기종별 횟수가 나와요'),
     rows.length ? w : el('p', { class: 'empty' }, '기록이 없어요.'));
+  more(card, tb, 8);
   return card;
 }
 
