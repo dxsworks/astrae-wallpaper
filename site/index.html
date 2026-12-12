@@ -131,7 +131,7 @@
     footer { background: none; border: 0; padding: 20px 0 0; }
     #status { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; max-width: none; }
   }
-  /* phone, the look: fewer boxes and lines, a size smaller, and the room that saves goes to the preview */
+  /* phone, the look: fewer boxes and lines, a size smaller */
   @media (max-width: 760px) {
     .topbar { background: transparent; border: 0; padding: 12px 16px 2px; }
     .rl::before { font-size: 11px; font-weight: 500; letter-spacing: .02em; color: #94A3B8b0; }
@@ -151,7 +151,6 @@
     .scroll { padding: 14px 16px 24px; }
     .thumbs { gap: 8px; }
     .thumbs button { border-radius: 10px; }
-    .thumbs img { opacity: .82; }
     #arts .add { border: 1px dashed #ffffff24; }
     #devTab .seg { background: #ffffff08; }
     .topbar .acts { background: linear-gradient(#0B112000, var(--bg) 28%); border-top: 0; padding-top: 16px; }
@@ -171,8 +170,18 @@
     .topbar .acts { padding: 12px 16px calc(8px + env(safe-area-inset-bottom)); }
     .acts .row > select { height: 38px; font-size: 12px; }
     .acts .primary { height: 38px; font-size: 13px; }
-    canvas { max-height: 48dvh; }
   }
+  /* big view (phone and PC): the preview alone on black, as large as the window allows; the same button closes it */
+  main { position: relative; }
+  #full { position: absolute; top: 12px; right: 12px; z-index: 3; width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #0009; border: 1px solid #ffffff1f; color: var(--fg); backdrop-filter: blur(6px); }
+  #full:hover { background: #000c; }
+  #full svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #full .x, body.full #full .o { display: none; } body.full #full .x { display: block; }
+  body.full main { position: fixed; inset: 0; z-index: 20; background: #000; padding: 16px; justify-content: center; overflow: hidden; gap: 0; }
+  body.full #bar, body.full #what, body.full #hint { display: none !important; }
+  body.full canvas { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+  body.full #full { position: fixed; top: calc(12px + env(safe-area-inset-top)); }
+  @media (hover: none) { .thumbs img { opacity: 1; } }       /* a touch screen has no hover to light a tile up: all at full */
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -212,6 +221,7 @@
   <div id="what"></div>
   <canvas id="cv"></canvas>
   <div id="hint" hidden></div>
+  <button id="full" type="button" aria-pressed="false" aria-label="크게 보기" title="크게 보기 (Esc로 닫기)"><svg class="o" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="bar">
     <label id="zoomBox" title="드래그: 이동 · 휠이나 두 손가락: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
     <button id="reset">처음 위치</button>

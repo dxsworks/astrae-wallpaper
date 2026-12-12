@@ -272,7 +272,7 @@ const ovUrl = kind => `assets/text/${kind}_${target}_${model[mt()]}.png`;
 let token = 0;
 async function show() {
   const my = ++token; marks();
-  const [W, H] = size(), p = Math.min(1, 1400 / Math.max(W, H)), k = target + model[mt()];
+  const [W, H] = size(), p = Math.min(1, (isBig() ? 2800 : 1400) / Math.max(W, H)), k = target + model[mt()];      // big view: the screen's own pixels
   const keys = [art, cur(), ...lens[target], unlock[target], aod[target], home[target]];
   try {
     if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
@@ -301,7 +301,8 @@ function play() { if (!ticking && (imgs[cur()] || {}).vt) { ticking = performanc
 function realSize() {
   const inch = k => { const [w, h] = k.split('x').map(Number), d = AND() ? PPI[k] : target === 'iphone' ? 460 : ['2266x1488', '2048x1536'].includes(k) ? 326 : 264; return [w / d, h / d]; };
   cv.style.width = cv.style.height = '100000px'; const b = cv.getBoundingClientRect();      // the CSS max sizes = the space
-  const s = Math.min(...Object.keys(models()).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
+  // big view: this model alone fills the window
+  const s = Math.min(...(isBig() ? [model[mt()]] : Object.keys(models())).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
   const [w, h] = inch(model[mt()]); cv.style.width = w * s + 'px'; cv.style.height = h * s + 'px';
 }
 addEventListener('resize', () => cfg && realSize());
@@ -495,7 +496,13 @@ $('swipe').oninput = $('tilt').oninput = draw;
 $('reset').onclick = () => { delete rects[target][art]; save(); marks(); draw(); };
 $('chrome').onclick = () => { chrome = !chrome; marks(); draw(); };
 $('model').onchange = e => { model[mt()] = e.target.value; changed(); };
+// big view: the preview fills the window; the button, Esc or a tap beside the picture closes it
+const isBig = () => document.body.classList.contains('full');
+const big = on => { document.body.classList.toggle('full', on); $('full').setAttribute('aria-pressed', on); $('full').title = $('full').ariaLabel = on ? '닫기' : '크게 보기 (Esc로 닫기)'; show(); };
+$('full').onclick = () => big(!isBig());
+document.querySelector('main').addEventListener('click', e => { if (isBig() && e.target === e.currentTarget) big(false); });
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && isBig()) return big(false);
   const s = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
   if (!d || !editing() || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   e.preventDefault(); const r = R(); setR([r[0] + d[0], r[1] + d[1], r[2], r[3]]); used();

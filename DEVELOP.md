@@ -34,6 +34,7 @@ functions/            Cloudflare Pages Functions. 사이트에서 서버가 하�
 wrangler.toml         Pages 설정: site/ 를 올리고, 횟수를 담는 D1(DB)을 묶는다
 tools/
   extract_assets.py   site/assets 를 다시 뽑는다
+  sharp_thumbs.py     목록 썸네일을 큰 그림에서 2배(480px)로 다시 만든다. extract_assets.py·hd_art.py 뒤에 돌린다
   sync_guide.py       원본 툴의 적용 가이드를 가져와 사이트에 맞게 고친다
   serve.py            로컬 정적 서버(+ 확인용 파일 받기)
   compare_tendies.py  사이트가 만든 .tendies 를 파이썬 결과와 비교
