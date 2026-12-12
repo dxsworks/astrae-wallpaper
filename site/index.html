@@ -137,6 +137,7 @@
     <button id="reset">처음 위치</button>
     <label id="textBox" class="switch" title="이 그림에 제목(Astrae Oratio), 세로 문구, 라이선스를 얹어요. 그림마다 따로 정해요"><input type="checkbox" id="textOn">제목·문구</label>
     <select id="lite" hidden aria-label="애니메이션 화질" title="애니메이션을 담는 화질. 낮출수록 메모리를 덜 써요. 배경화면이 혼자 꺼졌다 켜지면 낮춰 주세요"><option value="1">애니 화질 상</option><option value="0.85">애니 화질 중</option><option value="0.667">애니 화질 하</option></select>
+    <select id="fps" hidden aria-label="애니메이션 초당 장수" title="애니메이션을 1초에 몇 장으로 담을지. 30장이 더 부드럽지만 파일이 두 배예요"><option value="15">초당 15장</option><option value="30">초당 30장</option></select>
     <label id="tiltBox" title="그림 위에서 마우스를 좌우로 움직여도 돼요">기울이기 <input type="range" id="tilt" min="-1" max="1" step="0.005" value="0"></label>
     <label id="swipeBox"><span id="swipeLabel">컷인</span> <input type="range" id="swipe" min="0" max="1" step="0.005" value="0"><output id="sv"></output></label>
     <button id="aodView">꺼진 화면</button>

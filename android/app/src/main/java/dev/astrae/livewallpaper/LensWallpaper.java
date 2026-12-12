@@ -65,7 +65,7 @@ public class LensWallpaper extends WallpaperService {
     static final long SETTLE_MS = 1000;         // after the screen comes on, how long "at rest" follows the phone
     static final float SETTLE_TAU_MS = 200;     // how closely it follows meanwhile
     static final long FADE_MS = 350;    // lock picture -> home picture once the keyguard is gone
-    static final long TICK_MS = 1000 / 15;   // how often a moving picture is looked at (the site makes 15 frames a second)
+    static final long TICK_MS = 1000 / 30;   // how often a moving picture is looked at (the site makes 30 frames a second)
     static final String TAG = "LensWallpaper";
 
     @Override

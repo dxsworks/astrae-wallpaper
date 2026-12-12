@@ -3,8 +3,7 @@
 // per loop. Background-only loops some sets have (tens of seconds to minutes) are left out: the background stays put.
 // Source space = the illustration's background rectangle at 1 px per Spine unit, y down from its top-left, so the
 // picture code places and zooms a moving picture exactly like a still one (rects, fit()).
-export const FPS = 15;                    // frames per second in a wallpaper file (15 looked smooth on an iPhone)
-export const MAX = 160;                   // most frames in one loop (160 played on an iPhone); longer loops get fewer a second
+export const FPS = 30;                    // steps a second while settling the physics (warm); the file's frames a second is app.js fps
 const BLINK_AT = 0.4;                     // where in the loop the blink plays
 let ctx, renderer;
 const sets = new Map(), glc = document.createElement('canvas');

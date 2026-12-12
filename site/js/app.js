@@ -24,6 +24,8 @@ const unlock = { ipad: null, iphone: null };                  // key shown while
 const aod = { ipad: null, iphone: null };                     // key for the always-on display, or null = same as the lock screen
 const home = { ipad: null, iphone: null };                    // picture for the home screen (comes in at the end of the swipe), or null
 const lite = { ipad: '0.85', iphone: '1' };                   // moving pictures' frame size (상 1, 중 0.85, 하 2/3): full size ran an iPad wallpaper out of memory (JetsamEvent)
+const fps = { ipad: '15', iphone: '30', android: '30' };      // moving pictures' frames a second, per device; 30 = twice the file (12s at 30, 360 frames, played on an iPhone)
+const fk = () => AND() ? 'android' : target;
 const text = { ipad: {}, iphone: {} };                        // title and lines per picture: key -> false when turned off
 const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(id);
 const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
@@ -53,7 +55,7 @@ const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts
 
 // ---- the composition lives in this browser
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, model, rect: rects, lenticular: lens, unlock, aod, home, text, lite, file: $('ios').value })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, model, rect: rects, lenticular: lens, unlock, aod, home, text, lite, fps, file: $('ios').value })); } catch (e) {}
 }
 // Android: a live wallpaper app (android/) that loads a composition file. Lock screen and home screen only: Android does
 // not tell a wallpaper how far the swipe up has gone, and draws its own always-on display.
@@ -81,6 +83,7 @@ function restore() {
     const q = { 0.5: '0.667', 0.8: '0.85' }[(j.lite || {})[t]] || (j.lite || {})[t];      // 하 was 1/2 at first, 중 0.8
     if (['1', '0.85', '0.667'].includes(q)) lite[t] = q;
   }
+  for (const t in fps) if (['15', '30'].includes((j.fps || {})[t])) fps[t] = j.fps[t];
 }
 const changed = () => { save(); show(); };
 
@@ -169,7 +172,9 @@ function marks() {
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
   $('howto').hidden = F.length > 0;                              // until the lock screen has a picture: how to put one in
-  $('lite').hidden = AND() || ![...F, home[target], cur()].some(k => k && (artOf(k) || {}).vt); $('lite').value = lite[target];
+  const moving = [...F, home[target], cur()].some(k => k && (artOf(k) || {}).vt);
+  $('lite').hidden = AND() || !moving; $('lite').value = lite[target];
+  $('fps').hidden = !moving; $('fps').value = fps[fk()];
   const how = !F.length ? '비어 있음' : own ? '영지선언 · 기울이면 눈을 떠요' :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl" data-short="잠금화면">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
@@ -482,6 +487,7 @@ addEventListener('keydown', e => {
 // ---- composition preview
 function stop() { playing = aodView = false; $('swipe').value = 0; }
 $('lite').onchange = e => { lite[target] = e.target.value; changed(); };
+$('fps').onchange = e => { fps[fk()] = e.target.value; changed(); };
 $('textOn').onchange = e => { const k = cur(); if (e.target.checked) delete text[target][k]; else text[target][k] = false; save(); draw(); };
 $('aodView').onclick = () => { aodView = !aodView; show(); };
 
@@ -516,12 +522,12 @@ function count(kind, roles) {
     : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: tx, ...(anim ? { q: +lite[target] } : {}) };
   fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
 }
-// a moving picture on the lock screen as its loop: JPEG frames at the screen's size (vt.FPS a second), taken one loop
+// a moving picture on the lock screen as its loop: JPEG frames at the screen's size (fps a second), taken one loop
 // after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
 async function frames_(k, dev, withText, q = 1) {
   if (!(artOf(k) || {}).vt) return null;
   await need(k);
-  const I = imgs[k], v = I.vt, n = Math.min(Math.round(v.dur * vt.FPS), vt.MAX), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
+  const I = imgs[k], v = I.vt, n = Math.round(v.dur * +fps[fk()]), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
   // inside a still (bg): frames hold only the moving picture's rectangle on screen, already blended into the still,
   // so they sit seamlessly on a still of the whole screen; rect = that rectangle as fractions of the screen
   let first, rect, crop;
