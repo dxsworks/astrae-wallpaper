@@ -265,7 +265,8 @@ public class LensWallpaper extends WallpaperService {
             boolean off = bx1 <= 0 || by1 <= 0 || bx >= cw || by >= chh, empty = bx1 <= bx || by1 <= by;
             if (L.clip && (off || empty)) return;
             int save = -1, alpha = Math.round(op * 255);
-            if (op < 1 && L.kids.length > 0) save = c.saveLayerAlpha(0, 0, cw, chh, alpha);
+            if (op < 1 && L.kids.length > 0)       // a clip window only needs its own rect (the soft edge is 16 of them)
+                save = L.clip ? c.saveLayerAlpha(bx, by, bx1, by1, alpha) : c.saveLayerAlpha(0, 0, cw, chh, alpha);
             int a = save >= 0 ? 255 : alpha;
             if (!empty && !off) {
                 if (L.hasColor) {

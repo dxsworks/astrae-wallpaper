@@ -1,6 +1,6 @@
 // The screen: choose pictures / characters, place them, compose lock / swipe-up / home / AOD, preview, export.
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
-import { Dev, assemble, canvas, png, SOFT, VEIL, veil } from './caml.js';
+import { Dev, assemble, canvas, png, smooth, SOFT, VEIL, veil } from './caml.js';
 import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
 import * as vt from './vt.js';
@@ -223,6 +223,7 @@ function character(id) {
     const e = { data: null };
     e.ready = (async () => {
       const j = await (await fetch(`assets/char/${id}/${target === 'iphone' ? 'ph' : 'pad'}.json`)).json();
+      j.tilt = smooth(j, cfg);                                         // switches like the pictures (caml.js)
       const files = new Set([j.closed, j.open, ...[j.tilt, j.cutin].flatMap(f => Object.values(f.assets).map(a => a[0]))]);
       const im = new Map(await Promise.all([...files].map(async f => [f, await load('assets/char/' + f)])));
       const scene = f => ({ layers: parseLayers(f.layers), bind: bindings(f.props, f.parallax),

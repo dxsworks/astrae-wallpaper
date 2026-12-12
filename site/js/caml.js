@@ -195,7 +195,7 @@ export function lens(d, dev, frames, pos, cfg) {
   const { W, H } = dev;
   // entry j as layers covering the canvas: a still picture, or a moving one (frames: the sharp band only; on iPad a
   // still of its first frame with the blurred fill sits behind)
-  const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${j}`);
+  const pics = (nm, j) => entry(d, dev, nm, frames[j], `lens_${frames.indexOf(frames[j])}`);      // the same picture twice is one asset
   // the soft edge's thin windows show a moving picture's first frame: a loop in every window (17 per picture) was too
   // much for an iPhone (2026-12-12); the edge is on screen only while the switch runs, the solid window keeps the loop
   const still = (nm, j) => frames[j].frames ? [d.layer(nm, W, H, W / 2, H / 2, { img: d.asset(`lens_${j}.jpg`, jpg(dev.picture(frames[j].first))) })] : pics(nm, j);
@@ -224,6 +224,23 @@ export function lens(d, dev, frames, pos, cfg) {
     kids.push(outer);
   });
   return kids;
+}
+// A character's lock screen as make_tendies.py builds it (assets/char/<id>/*.json tilt), made to switch like the pictures
+// (2026-12-12): the eyes-open picture comes in behind the soft edge on either side, not through 6pt strips, and the
+// cut-in's black bars come down right after it, BARS_SPEED times as fast, done at tilt BARS_DONE (was cfg.range).
+export const BARS_DONE = 0.23, BARS_SPEED = 1.8;
+export function smooth(j, cfg) {
+  const f = j.tilt, d = new Doc(), { W, H } = j, open = {}, closed = {};
+  d.n = f.n;                                                            // new ids after the fragment's
+  const card = d.layer('Tilt Card', W, H, W / 2, H / 2, { clip: true, children: lens(d, { W, H }, [open, closed, open], [-1, 0, 1], cfg) });
+  const at = (lo, hi, t) => lo + (hi - lo) * (t + 1) / 2;
+  const bars = f.parallax.filter(p => !p[0].startsWith('Tilt ')).map(([n, ax, kp, lo, hi, v]) => {
+    const s = / P( |$)/.test(n) ? 1 : -1, u = t => s * (cfg.range + BARS_SPEED * (s * t - BARS_DONE));   // N: the mirror of P
+    return [n, ax, kp, at(lo, hi, u(-1)), at(lo, hi, u(1)), v];
+  });
+  const assets = { 'lens_0.png': [j.open], 'lens_1.png': [j.closed] };
+  for (const n in f.assets) if (!/__tilt_(s\d+|closed)\.png$/.test(n)) assets[n] = f.assets[n];
+  return { n: d.n, layers: [card, ...f.layers.slice(1)], parallax: [...d.parallax, ...bars], props: f.props, assets };
 }
 // AOD veil: iOS draws the always-on clock white, so a light picture behind it buries it. In the sleep state only, the
 // top of the screen darkens from the edge down and fades back to the picture below the clock, like a sky at dusk
