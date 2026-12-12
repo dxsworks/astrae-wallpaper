@@ -11,7 +11,9 @@ import argparse, os, re, shutil, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(HERE, 'site')
 
-STEP5 = '''5. iOS 버전을 고르고 **배경화면 파일 만들기**를 눌러요. 몇 초 뒤 `.tendies` 파일이 다운로드 폴더에 받아져요.
+STEP5 = '''   ![잠금화면 3칸과 밀어 올릴 때를 채운 화면](guide/site-make@2x.jpg)
+5. iOS 버전을 고르고 **배경화면 파일 만들기**를 눌러요. 몇 초 뒤 `.tendies` 파일이 다운로드 폴더에 받아져요.
+   ![버전 고르고 배경화면 파일 만들기](guide/site-export@2x.png)
 
 '''
 STUCK = '''<details><summary>툴에서 막힐 때</summary>
@@ -66,7 +68,7 @@ WAYS_PATCH = [
     ('<main id="doc">', '<nav id="ways" aria-label="넣는 방법"></nav>\n<main id="doc">'),
     ("</style>", WAYS_CSS + "</style>"),
 ]
-SITE_OWN = {'tool.jpg', 'export.png'}               # pictures of this site's screen, kept in site/guide/
+SITE_OWN = {'site-make@2x.jpg', 'site-export@2x.png'}   # pictures of this site's screen, kept in site/guide/
 SKIP = {'tool.jpg', 'export@2x.png'}                # the local tool's screen: not copied
 LOCAL = ('device_setup', '툴 폴더', 'python make', 'tool_server', 'localhost', 'out/', 'arts.json', 'make_new', '`ios2', '내보내기')
 
