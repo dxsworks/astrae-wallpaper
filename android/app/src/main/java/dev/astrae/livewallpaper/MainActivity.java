@@ -85,8 +85,10 @@ public class MainActivity extends Activity {
         if (err != null) { state.setText(err); return; }
         try {
             JSONObject m = LensWallpaper.manifest(this);
-            int n = m.getJSONObject("normal").getJSONArray("frames").length();
-            state.setText("불러온 구성: " + ("ipad".equals(m.optString("target")) ? "아이패드(가로)" : "아이폰(세로)") + " · 잠금화면 그림 " + n + "장"
+            JSONObject lock = m.getJSONObject("normal");
+            int n = lock.getJSONArray("frames").length();
+            state.setText("불러온 구성: " + ("ipad".equals(m.optString("target")) ? "아이패드(가로)" : "아이폰(세로)")
+                    + (lock.optJSONObject("character") != null ? " · 잠금화면 영지선언" : " · 잠금화면 그림 " + n + "장")
                     + (m.optJSONObject("home") != null ? " · 홈 화면 그림" : ""));
         } catch (Exception e) {
             state.setText("아직 불러온 구성이 없어요.");
@@ -117,7 +119,8 @@ public class MainActivity extends Activity {
                     }
                 }
                 JSONObject m = LensWallpaper.readJson(new File(tmp, "manifest.json"));
-                if (m.getJSONObject("normal").getJSONArray("frames").length() == 0) throw new IllegalStateException("잠금화면 그림이 없어요");
+                JSONObject lock = m.getJSONObject("normal");      // a character alone on the lock screen has no pictures
+                if (lock.getJSONArray("frames").length() == 0 && lock.optJSONObject("character") == null) throw new IllegalStateException("잠금화면 그림이 없어요");
                 wipe(dir);
                 if (!tmp.renameTo(dir)) throw new IllegalStateException("저장하지 못했어요");   // the wallpaper reloads when it is next shown
             } catch (Exception e) {
