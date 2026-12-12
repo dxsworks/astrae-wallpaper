@@ -23,14 +23,20 @@ const lens = { ipad: Array(3).fill(null), iphone: Array(3).fill(null) };
 const unlock = { ipad: null, iphone: null };                  // key shown while swiping up, or null = not used
 const aod = { ipad: null, iphone: null };                     // key for the always-on display, or null = same as the lock screen
 const home = { ipad: null, iphone: null };                    // picture for the home screen (comes in at the end of the swipe), or null
-const lite = { ipad: '0.85', iphone: '1' };                   // moving pictures' frame size (상 1, 중 0.85, 하 2/3): full size ran an iPad wallpaper out of memory (JetsamEvent)
+const lite = { ipad: '0.85', iphone: '1', android: '1' };                   // moving pictures' frame size (상 1, 중 0.85, 하 2/3): full size ran an iPad wallpaper out of memory (JetsamEvent)
 const fps = { ipad: '15', iphone: '30', android: '30' };      // moving pictures' frames a second, per device; 30 = twice the file (12s at 30, 360 frames, played on an iPhone)
 const fk = () => AND() ? 'android' : target;
+// Android phones get their own sizes (the picture is made at the phone's size; the app fills the screen with it and cuts
+// what is over). ppi only sets the preview's real size next to the others.
+const ANDROID = { '1080x2340': '갤럭시 S · A (19.5:9)', '1440x3120': '갤럭시 S 울트라 · 플러스 (19.5:9)', '1080x2400': '대부분의 폰 (20:9)', '1080x2520': '길쭉한 폰 (21:9) · Z 플립7' };
+const PPI = { '1080x2340': 411, '1440x3120': 498, '1080x2400': 393, '1080x2520': 397 };
+const mt = () => AND() && target === 'iphone' ? 'android' : target;       // whose model list
+const models = () => mt() === 'android' ? ANDROID : cfg.models[target];
 const text = { ipad: {}, iphone: {} };                        // title and lines per picture: key -> false when turned off
 const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(id);
 const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
 const load = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error(src + ' 을(를) 불러오지 못했어요')); i.src = src; });
-const size = () => model[target].split('x').map(Number);
+const size = () => model[mt()].split('x').map(Number);
 const isCh = k => typeof k === 'string' && k.startsWith('ch:');
 const cur = () => ch ? 'ch:' + ch : art;                      // what the canvas shows now
 const artOf = k => cfg.arts.find(a => a.id === k);
@@ -84,12 +90,15 @@ function restore() {
     if (['1', '0.85', '0.667'].includes(q)) lite[t] = q;
   }
   for (const t in fps) if (['15', '30'].includes((j.fps || {})[t])) fps[t] = j.fps[t];
+  if (['1', '0.85', '0.667'].includes((j.lite || {}).android)) lite.android = j.lite.android;
+  if (j.model && j.model.android in ANDROID) model.android = j.model.android;
 }
 const changed = () => { save(); show(); };
 
 async function init() {
   cfg = await (await fetch('assets/config.json')).json();
   for (const t in cfg.models) model[t] = Object.keys(cfg.models[t])[0];
+  model.android = Object.keys(ANDROID)[0];
   for (const p of await mine.list()) cfg.arts.push(own(p));
   // moving pictures (vt.js): placed like pictures, loop in the preview and in the wallpaper file
   // On a phone, where a still has a portrait version that holds the landscape picture (bg, extended up and down), the
@@ -163,9 +172,9 @@ function marks() {
     if (has && !dot) b.insertAdjacentHTML('beforeend', '<span class="dot" title="위치를 맞춘 그림"></span>'); if (!has && dot) dot.remove();
   });
   document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
-  const ms = cfg.models[target];
+  const ms = models();
   $('model').hidden = Object.keys(ms).length < 2;
-  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[target] ? 'selected' : ''} title="${k.replace('x', '×')}">${v}</option>`).join('');
+  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[mt()] ? 'selected' : ''} title="${k.replace('x', '×')}">${v}</option>`).join('');
   $('charName').textContent = ch ? nameOf('ch:' + ch) : '';
   // composition
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
@@ -173,7 +182,7 @@ function marks() {
   $('textOn').checked = on(cur());
   $('howto').hidden = F.length > 0;                              // until the lock screen has a picture: how to put one in
   const moving = [...F, home[target], cur()].some(k => k && (artOf(k) || {}).vt);
-  $('lite').hidden = AND() || !moving; $('lite').value = lite[target];
+  $('lite').hidden = !moving; $('lite').value = lite[fk()];
   $('fps').hidden = !moving; $('fps').value = fps[fk()];
   const how = !F.length ? '비어 있음' : own ? '영지선언 · 기울이면 눈을 떠요' :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
@@ -251,12 +260,12 @@ async function need(k) {     // load whatever a key needs to be drawn
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
 }
-const ovUrl = kind => `assets/text/${kind}_${target}_${model[target]}.png`;
+const ovUrl = kind => `assets/text/${kind}_${target}_${model[mt()]}.png`;
 
 let token = 0;
 async function show() {
   const my = ++token; marks();
-  const [W, H] = size(), p = Math.min(1, 1400 / Math.max(W, H)), k = target + model[target];
+  const [W, H] = size(), p = Math.min(1, 1400 / Math.max(W, H)), k = target + model[mt()];
   const keys = [art, cur(), ...lens[target], unlock[target], aod[target], home[target]];
   try {
     if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
@@ -283,10 +292,10 @@ function play() { if (!ticking && (imgs[cur()] || {}).vt) { ticking = performanc
 // Show each model at its real size next to the others: the biggest of the family fills the space, smaller screens
 // are smaller in the same ratio. Inches = pixels / ppi (iPhone 460, iPad 264, iPad mini 326).
 function realSize() {
-  const inch = k => { const [w, h] = k.split('x').map(Number), d = target === 'iphone' ? 460 : ['2266x1488', '2048x1536'].includes(k) ? 326 : 264; return [w / d, h / d]; };
+  const inch = k => { const [w, h] = k.split('x').map(Number), d = mt() === 'android' ? PPI[k] : target === 'iphone' ? 460 : ['2266x1488', '2048x1536'].includes(k) ? 326 : 264; return [w / d, h / d]; };
   cv.style.width = cv.style.height = '100000px'; const b = cv.getBoundingClientRect();      // the CSS max sizes = the space
-  const s = Math.min(...Object.keys(cfg.models[target]).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
-  const [w, h] = inch(model[target]); cv.style.width = w * s + 'px'; cv.style.height = h * s + 'px';
+  const s = Math.min(...Object.keys(models()).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
+  const [w, h] = inch(model[mt()]); cv.style.width = w * s + 'px'; cv.style.height = h * s + 'px';
 }
 addEventListener('resize', () => cfg && realSize());
 
@@ -307,7 +316,7 @@ const hMax = () => { const [W, H] = size(), im = imgs[art]; return Math.min(im.h
 // ---- drawing. V = { ctx, w, h }: the preview canvas, or a full-size one when exporting
 // where a character scene (points, y up) sits on V: its visible band covers the canvas
 function sceneAt(V, j) {
-  const [x0, y0, x1, y1] = new Dev(target, model[target], cfg).band, s = Math.max(V.w / (x1 - x0), V.h / (y1 - y0));
+  const [x0, y0, x1, y1] = new Dev(target, model[mt()], cfg).band, s = Math.max(V.w / (x1 - x0), V.h / (y1 - y0));
   return { H: j.H, s, ox: (V.w - j.W * s) / 2, oy: (V.h - j.H * s) / 2 };
 }
 function flat(V, c, closed) {            // the character's eyes-closed / eyes-open still
@@ -316,7 +325,7 @@ function flat(V, c, closed) {            // the character's eyes-closed / eyes-o
 const cutin = (V, c, u) => render(V.ctx, c.cutin.layers, c.cutin.bind, c.cutin.image, { ...sceneAt(V, c.j), u });
 const tilted = (V, c, t) => render(V.ctx, c.tilt.layers, c.tilt.bind, c.tilt.image, { ...sceneAt(V, c.j), tilt: [t, 0] });
 // a moving picture's frames in the file against the preview's size: the device's asset scale times the chosen quality
-const lowAt = () => AND() ? 1 : +lite[target] * Math.min(1, new Dev(target, model[target], cfg).size[0] / cv.width);
+const lowAt = () => AND() ? +lite.android : +lite[target] * Math.min(1, new Dev(target, model[mt()], cfg).size[0] / cv.width);
 let lowV; const low = (w, h) => lowV && lowV.w === w && lowV.h === h ? lowV : (lowV = view(canvas(w, h)));
 function still(V, k, closed = false, alpha = 1) {      // a picture at its saved position, or a character's still
   V.ctx.globalAlpha = alpha;
@@ -343,7 +352,7 @@ function mask(o, w, h) {                 // plain text alpha at this size (kept 
 }
 // fixed text baked into picture k; 'auto' pictures get navy over light / white over dark and no shadow
 function words(V, k) {
-  const o = ovs[target + model[target]];
+  const o = ovs[target + model[mt()]];
   if (!k || isCh(k) || !artOf(k).auto) return V.ctx.drawImage(o.ov, 0, 0, V.w, V.h);
   const id = V.ctx.getImageData(0, 0, V.w, V.h), d = id.data, m = mask(o, V.w, V.h);
   for (let i = 0; i < m.length; i++) {
@@ -419,7 +428,7 @@ function draw() {
 // iPad Air 11 (iPadOS 27) lock screen; approximate. iPads with a home button (OLD) have square corners and no bar.
 const OLD = [2224, 2160, 2048];
 function device(V, S) {
-  const [W] = size(), phone = target === 'iphone', old = !phone && OLD.includes(W), k = phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
+  const [W] = size(), phone = target === 'iphone', and = mt() === 'android', old = !phone && OLD.includes(W), k = and ? W / 393 : phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
   const box = (x, y, bw, bh, r) => { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, r); ctx.fill(); };
   const lock = !S.playing || S.aodView ? 1 : AND() ? 1 - S.p : unlock[target] ? 1 - Math.min(S.p / 0.15, 1) : home[target] ?1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
   if (lock > 0) {
@@ -438,11 +447,12 @@ function device(V, S) {
   }
   if (phone) {
     ctx.fillStyle = '#000';
-    if (W === 1170) box(cx - 81 * pt, -20 * pt, 162 * pt, 53 * pt, 20 * pt);      // notch
+    if (and) { ctx.beginPath(); ctx.arc(cx, 24 * pt, 6 * pt, 0, Math.PI * 2); ctx.fill(); }      // Android: a camera hole
+    else if (W === 1170) box(cx - 81 * pt, -20 * pt, 162 * pt, 53 * pt, 20 * pt);      // notch
     else box(cx - 63 * pt, 11 * pt, 126 * pt, 37 * pt, 18.5 * pt);                 // Dynamic Island
   }
   if (!old) { ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; box(cx - 70 * pt * (phone ? 1 : 2), h - 13 * pt, 140 * pt * (phone ? 1 : 2), 5 * pt, 2.5 * pt); ctx.globalAlpha = 1; }
-  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (phone ? 55 : old ? 0 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (and ? 40 : phone ? 55 : old ? 0 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---- moving the picture (only while a picture is on screen): drag, wheel, two fingers, arrow keys
@@ -477,7 +487,7 @@ $('zoom').oninput = e => { zoomAt(+e.target.value); used(); };
 $('swipe').oninput = $('tilt').oninput = draw;
 $('reset').onclick = () => { delete rects[target][art]; save(); marks(); draw(); };
 $('chrome').onclick = () => { chrome = !chrome; marks(); draw(); };
-$('model').onchange = e => { model[target] = e.target.value; changed(); };
+$('model').onchange = e => { model[mt()] = e.target.value; changed(); };
 addEventListener('keydown', e => {
   const s = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
   if (!d || !editing() || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
@@ -486,7 +496,7 @@ addEventListener('keydown', e => {
 
 // ---- composition preview
 function stop() { playing = aodView = false; $('swipe').value = 0; }
-$('lite').onchange = e => { lite[target] = e.target.value; changed(); };
+$('lite').onchange = e => { lite[fk()] = e.target.value; changed(); };
 $('fps').onchange = e => { fps[fk()] = e.target.value; changed(); };
 $('textOn').onchange = e => { const k = cur(); if (e.target.checked) delete text[target][k]; else text[target][k] = false; save(); draw(); };
 $('aodView').onclick = () => { aodView = !aodView; show(); };
@@ -518,9 +528,9 @@ function count(kind, roles) {
   const tx = fixedText() || filled().some(f => on(f.k));          // any text at all
   roles = Object.fromEntries(Object.entries(roles).map(([r, a]) => [r, a.map(pub)]));
   const anim = [...filled().map(f => f.k), home[target]].some(k => k && (artOf(k) || {}).vt);
-  const combo = kind === 'android' ? { lock: lens[target].map(pub), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx }
+  const combo = kind === 'android' ? { lock: lens[target].map(pub), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx, ...(anim ? { q: +lite.android } : {}) }
     : { lock: lens[target].map(pub), unlock: pub(unlock[target]), aod: pub(aod[target]), ...(home[target] ? { home: pub(home[target]) } : {}), text: tx, ...(anim ? { q: +lite[target] } : {}) };
-  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[target], roles, combo }) }).catch(() => {});
+  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target, model: model[mt()], roles, combo }) }).catch(() => {});
 }
 // a moving picture on the lock screen as its loop: JPEG frames at the screen's size (fps a second), taken one loop
 // after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
@@ -563,7 +573,7 @@ async function build(variant = $('ios').value) {
   status('만드는 중...');
   tpl = tpl || await (await fetch('assets/template.json')).json();
   const made = await assemble({
-    cfg, target, model: model[target], lock: F.map(f => ({ pos: f.p, k: f.k, text: baked(f.k) })), unlock: unlock[target], home: home[target], aod: aod[target],
+    cfg, target, model: model[mt()], lock: F.map(f => ({ pos: f.p, k: f.k, text: baked(f.k) })), unlock: unlock[target], home: home[target], aod: aod[target],
     text: fixedText(), aodText: !!aod[target] && on(aod[target]), veil: await aodVeil(),
     picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
     animated: (k, dev, withText) => frames_(k, dev, withText, +lite[target]),
@@ -592,11 +602,11 @@ async function android() {
       if (!got[f]) got[f] = files[f] = new Uint8Array(await (await fetch('assets/char/' + file)).arrayBuffer());
       images[name] = crop ? [f, crop] : [f];
     }
-    character = { id: chOf(own.k), W: j.W, H: j.H, band: new Dev(target, model[target], cfg).band, range: cfg.range, layers: c.android.layers.map(tree), images };
+    character = { id: chOf(own.k), W: j.W, H: j.H, band: new Dev(target, model[mt()], cfg).band, range: cfg.range, layers: c.android.layers.map(tree), images };
   }
   const frames = [], whole = { size: size(), bandPicture: c => c };      // Android takes pictures at the model's size
   for (const [n, f] of F.entries()) {
-    const e = { kind: 'picture', id: f.k, file: await pic(f.k, `normal${n + 1}_${f.k}.png`, baked(f.k)), pos: f.p }, m = await frames_(f.k, whole, baked(f.k));
+    const e = { kind: 'picture', id: f.k, file: await pic(f.k, `normal${n + 1}_${f.k}.png`, baked(f.k)), pos: f.p }, m = await frames_(f.k, whole, baked(f.k), +lite.android);
     if (m) {           // a moving picture: its loop as JPEGs over rect (fractions of the picture), still = its first frame
       e.anim = { dur: m.dur, rect: m.rect || [0, 0, 1, 1], files: m.frames.map((b, i) => (files[`normal${n + 1}_${f.k}_${String(i).padStart(3, '0')}.jpg`] = b, `normal${n + 1}_${f.k}_${String(i).padStart(3, '0')}.jpg`)) };
       files[e.file] = await png(m.first)();
@@ -605,7 +615,7 @@ async function android() {
   }
   let h = null;
   if (home[target] && !isCh(home[target])) {
-    const k = home[target], m = await frames_(k, whole);
+    const k = home[target], m = await frames_(k, whole, false, +lite.android);
     h = { kind: 'picture', id: k, file: await pic(k, `home_${k}.png`) };
     if (m) {
       h.anim = { dur: m.dur, rect: m.rect || [0, 0, 1, 1], files: m.frames.map((b, i) => (files[`home_${k}_${String(i).padStart(3, '0')}.jpg`] = b, `home_${k}_${String(i).padStart(3, '0')}.jpg`)) };
