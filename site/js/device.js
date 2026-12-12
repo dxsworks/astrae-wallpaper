@@ -155,7 +155,7 @@ const WAYS = {
       ${guide('android')}`; }],
 };
 function web() {
-  const [title, body] = WAYS[$('ios').value] || WAYS.ios27;
+  const [title, body] = WAYS[document.body.dataset.file || $('ios').value] || WAYS.ios27;
   $('dev').innerHTML = `<h3><span>${title}</span><span class="dv-btns"><button id="dvClose">닫기</button></span></h3><div class="dv-web">${body()}</div>`;
   $('dvClose').onclick = () => $('dvDlg').close();
   $('dev').querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사됨'; });
@@ -171,7 +171,7 @@ async function check() {
     mount(check);
     if (d.state === 'ok' && d.file) $('ios').value = d.file;                              // pick the file this device needs
   }
-  if ($('ios').value === 'android') return web();          // the Android app: nothing to check over USB, the public steps
+  if (document.body.dataset.file === 'android') return web();          // the Android app: nothing to check over USB, the public steps
   const need = d.state === 'ok' && d.file === 'ios27' && !d.erosion;      // Erosion is not on the device yet
   if (need) tools = await ask('api/tools') || tools;
   const busy = need && tools && [tools.impactor, tools.erosion].some(x => x.state === 'loading');

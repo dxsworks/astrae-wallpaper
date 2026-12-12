@@ -57,9 +57,9 @@ def pictures(tool):
 
 
 
-# Android phone sizes (site/js/app.js ANDROID) are not in the tool's model list: their text layers are drawn here with
+# Android phone and tablet sizes (site/js/app.js ANDROID) are not in the tool's model list: their text layers are drawn here with
 # the tool's own layout code (make_new.text_items / put, as make_new.overlays does) at those sizes.
-ANDROID = ('1080x2340', '1440x3120', '1080x2400', '1080x2520')
+ANDROID = (('iphone', '1080x2340'), ('iphone', '1080x2400'), ('iphone', '1080x2520'), ('ipad', '2560x1600'), ('ipad', '2400x1600'))
 
 
 def android_text(tool):
@@ -67,8 +67,8 @@ def android_text(tool):
     sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
     import make_new as M
     T = M.text_layers()
-    for m in ANDROID:
-        if os.path.exists(os.path.join(OUT, f'text/ov_iphone_{m}.png')):
+    for t, m in ANDROID:
+        if os.path.exists(os.path.join(OUT, f'text/ov_{t}_{m}.png')):
             continue                                  # also an iPhone size (12·13 mini): copied from the tool already
         W, H = (int(v) for v in m.split('x'))
         blk, wht, msk = np.zeros((H, W, 3), np.float32), np.full((H, W, 3), 255, np.float32), np.zeros((H, W, 3), np.float32)
@@ -76,8 +76,8 @@ def android_text(tool):
             blk, wht, msk = M.put(blk, T, name, c), M.put(wht, T, name, c), M.put(msk, T, name, c, plain=True)
         A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1)
         C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
-        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_iphone_{m}.png'))
-        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_iphone_{m}.png'))
+        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_{t}_{m}.png'))
+        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_{t}_{m}.png'))
         print('android text', m, flush=True)
     os.chdir(here)
 
