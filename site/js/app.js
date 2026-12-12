@@ -308,12 +308,20 @@ function flat(V, c, closed) {            // the character's eyes-closed / eyes-o
 }
 const cutin = (V, c, u) => render(V.ctx, c.cutin.layers, c.cutin.bind, c.cutin.image, { ...sceneAt(V, c.j), u });
 const tilted = (V, c, t) => render(V.ctx, c.tilt.layers, c.tilt.bind, c.tilt.image, { ...sceneAt(V, c.j), tilt: [t, 0] });
+// a moving picture's frames in the file against the preview's size: the device's asset scale times the chosen quality
+const lowAt = () => AND() ? 1 : +lite[target] * Math.min(1, new Dev(target, model[target], cfg).size[0] / cv.width);
+let lowV; const low = (w, h) => lowV && lowV.w === w && lowV.h === h ? lowV : (lowV = view(canvas(w, h)));
 function still(V, k, closed = false, alpha = 1) {      // a picture at its saved position, or a character's still
   V.ctx.globalAlpha = alpha;
   if (isCh(k)) flat(V, C(k), closed);
   else if (imgs[k].vt) {                                // a file gets the loop's first pose
-    const I = imgs[k], v = I.vt, pl = V.ctx.canvas === cv && v.live || vt.rest(v);
-    I.bg ? vt.drawOver(v, pl, V, R(k), I.bg, I.at, I.sat) : vt.draw(v, pl, V, R(k), alpha);
+    const I = imgs[k], v = I.vt, pl = V.ctx.canvas === cv && v.live || vt.rest(v), f = V.ctx.canvas === cv ? lowAt() : 1;
+    const S = f < 1 && low(Math.round(V.w * f), Math.round(V.h * f));    // the preview at the size the file's frames get
+    if (I.bg) {
+      const [x, y, w, h] = vt.drawOver(v, pl, V, R(k), I.bg, I.at, I.sat);
+      if (S) { vt.drawOver(v, pl, S, R(k), I.bg, I.at, I.sat); V.ctx.drawImage(S.ctx.canvas, x * f, y * f, w * f, h * f, x, y, w, h); }
+    } else if (S) { S.ctx.clearRect(0, 0, S.w, S.h); vt.draw(v, pl, S, R(k)); V.ctx.drawImage(S.ctx.canvas, 0, 0, V.w, V.h); }
+    else vt.draw(v, pl, V, R(k), alpha);
   }
   else { const r = R(k); V.ctx.drawImage(imgs[k], r[0], r[1], r[2], r[3], 0, 0, V.w, V.h); }
   V.ctx.globalAlpha = 1;
@@ -471,7 +479,7 @@ addEventListener('keydown', e => {
 
 // ---- composition preview
 function stop() { playing = aodView = false; $('swipe').value = 0; }
-$('lite').onchange = e => { lite[target] = e.target.value; save(); };
+$('lite').onchange = e => { lite[target] = e.target.value; save(); draw(); };
 $('textOn').onchange = e => { const k = cur(); if (e.target.checked) delete text[target][k]; else text[target][k] = false; save(); draw(); };
 $('aodView').onclick = () => { aodView = !aodView; show(); };
 
