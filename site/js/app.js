@@ -23,6 +23,7 @@ const lens = { ipad: Array(3).fill(null), iphone: Array(3).fill(null) };
 const unlock = { ipad: null, iphone: null };                  // key shown while swiping up, or null = not used
 const aod = { ipad: null, iphone: null };                     // key for the always-on display, or null = same as the lock screen
 const home = { ipad: null, iphone: null };                    // picture for the home screen (comes in at the end of the swipe), or null
+const lite = { ipad: '0.667', iphone: '1' };                  // moving pictures' frame size (상 1, 중 2/3, 하 1/2): full size ran an iPad wallpaper out of memory (JetsamEvent)
 const text = { ipad: {}, iphone: {} };                        // title and lines per picture: key -> false when turned off
 const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(id);
 const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
@@ -52,7 +53,7 @@ const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts
 
 // ---- the composition lives in this browser
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, model, rect: rects, lenticular: lens, unlock, aod, home, text, file: $('ios').value })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, model, rect: rects, lenticular: lens, unlock, aod, home, text, lite, file: $('ios').value })); } catch (e) {}
 }
 // Android: a live wallpaper app (android/) that loads a composition file. Lock screen and home screen only: Android does
 // not tell a wallpaper how far the swipe up has gone, and draws its own always-on display.
@@ -77,6 +78,7 @@ function restore() {
     if (T === false) for (const k of [...lens[t], aod[t]]) if (k) text[t][k] = false;        // saved when it was one switch for all
     else if (T && typeof T === 'object') for (const k in T) if (T[k] === false && known(k)) text[t][k] = false;
     aod.ipad = null;
+    if (['1', '0.667', '0.5'].includes((j.lite || {})[t])) lite[t] = j.lite[t];
   }
 }
 const changed = () => { save(); show(); };
@@ -165,6 +167,7 @@ function marks() {
   const L = lens[target], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
+  $('lite').hidden = AND() || ![...F, home[target]].some(k => k && (artOf(k) || {}).vt); $('lite').value = lite[target];
   const how = !F.length ? '비어 있음' : own ? (AND() ? '영지선언 · Android에서는 안 돼요' : '영지선언 · 기울이면 눈을 떠요') :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
   $('roles').innerHTML =
     `<div><div class="rl" data-short="잠금화면">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
@@ -473,6 +476,7 @@ addEventListener('keydown', e => {
 
 // ---- composition preview
 function stop() { playing = aodView = false; $('swipe').value = 0; }
+$('lite').onchange = e => { lite[target] = e.target.value; save(); };
 $('textOn').onchange = e => { const k = cur(); if (e.target.checked) delete text[target][k]; else text[target][k] = false; save(); draw(); };
 $('aodView').onclick = () => { aodView = !aodView; show(); };
 
@@ -509,7 +513,7 @@ function count(kind, roles) {
 }
 // a moving picture on the lock screen as its loop: JPEG frames at the screen's size (vt.FPS a second), taken one loop
 // after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
-async function frames_(k, dev, withText) {
+async function frames_(k, dev, withText, q = 1) {
   if (!(artOf(k) || {}).vt) return null;
   await need(k);
   const I = imgs[k], v = I.vt, n = Math.min(Math.round(v.dur * vt.FPS), vt.MAX), pl = vt.warm(v), V = view(canvas(...size())), r = R(k), out = [];
@@ -523,10 +527,10 @@ async function frames_(k, dev, withText) {
       if (!i) {
         const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(V.w, Math.ceil(x + w)), y1 = Math.min(V.h, Math.ceil(y + h));
         rect = [x0 / V.w, y0 / V.h, (x1 - x0) / V.w, (y1 - y0) / V.h];
-        const s = dev.size[0] / V.w; crop = [x0, y0, x1 - x0, y1 - y0, Math.round((x1 - x0) * s), Math.round((y1 - y0) * s)];
+        const s = dev.size[0] / V.w * q; crop = [x0, y0, x1 - x0, y1 - y0, Math.round((x1 - x0) * s), Math.round((y1 - y0) * s)];
       }
       pic = canvas(crop[4], crop[5]); pic.getContext('2d').drawImage(V.ctx.canvas, crop[0], crop[1], crop[2], crop[3], 0, 0, crop[4], crop[5]);
-    } else { vt.draw(v, pl, V, r); if (withText) words(V, k); pic = dev.bandPicture(pic); }
+    } else { vt.draw(v, pl, V, r); if (withText) words(V, k); pic = dev.bandPicture(pic); if (q < 1) pic = shrink(pic, q); }
     if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); }
     const b = await new Promise(ok => pic.toBlob(ok, 'image/jpeg', 0.88));
     out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
@@ -534,6 +538,7 @@ async function frames_(k, dev, withText) {
   }
   return { frames: out, dur: v.dur, first, rect };
 }
+function shrink(im, q) { const c = canvas(Math.round(im.width * q), Math.round(im.height * q)), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c; }
 // the composition of this device as one .tendies wallpaper (caml.js assemble + tendies.js pack)
 async function aodVeil() {           // the veil's darkness for this composition's sleep state, or 0 (no AOD on iPad and Android)
   if (!HAS_AOD()) return 0;
@@ -550,7 +555,7 @@ async function build(variant = $('ios').value) {
     cfg, target, model: model[target], lock: F.map(f => ({ pos: f.p, k: f.k, text: baked(f.k) })), unlock: unlock[target], home: home[target], aod: aod[target],
     text: fixedText(), aodText: !!aod[target] && on(aod[target]), veil: await aodVeil(),
     picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
-    animated: frames_,
+    animated: (k, dev, withText) => frames_(k, dev, withText, +lite[target]),
     character: async id => { await need('ch:' + id); return C('ch:' + id); },
     textPng: async () => new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer()),
   });
