@@ -36,6 +36,7 @@ export function load(id) {
       v.dur = v.idle.duration;
       v.region = region(v);
       v.w = v.region[2] - v.region[0]; v.h = v.region[3] - v.region[1];
+      v.safe = safe(v);
       return v;
     })();
     p.catch(() => sets.delete(id));
@@ -66,6 +67,26 @@ function region(v) {
   if (x1 - x0 < 20 || yb - ya < 20) return [v.data.x, v.data.y, v.data.x + v.data.width, v.data.y + v.data.height];
   const ux = x => off.x + x / s, uy = y => off.y + size.y - y / s;            // pixel edges -> Spine units (y up)
   return [ux(x0 + 1), uy(yb), ux(x1), uy(ya + 1)].map(Math.round);           // one pixel in from each side
+}
+
+// how far in from each side of the region (Spine units: left, top, right, bottom) the picture stays opaque through
+// the whole loop: poses every 1/16 of it drawn small with a clear background, the deepest uncovered edge kept
+function safe(v) {
+  const s = 600 / Math.max(v.w, v.h), w = Math.round(v.w * s), h = Math.round(v.h * s), cx = (v.region[0] + v.region[2]) / 2, cy = (v.region[1] + v.region[3]) / 2;
+  const pl = player(v), n = Math.round(v.dur * FPS), every = Math.max(1, Math.round(n / 16)), m = [0, 0, 0, 0];
+  const full = (px, a, b, row, i) => { let k = 0; for (let j = a; j <= b; j++) k += px[(row ? (h - 1 - i) * w + j : (h - 1 - j) * w + i) * 4 + 3] > 250; return k / (b - a + 1) > 0.98; };
+  for (let i = 0; i < n; i++) {
+    if (i % every === 0) {
+      const px = paint(pl.sk, w, h, cx, cy, s, true);
+      let t = 0; while (t < h / 4 && !full(px, 0, w - 1, true, t)) t++;
+      let b = 0; while (b < h / 4 && !full(px, 0, w - 1, true, h - 1 - b)) b++;
+      let l = 0; while (l < w / 4 && !full(px, t, h - 1 - b, false, l)) l++;
+      let r = 0; while (r < w / 4 && !full(px, t, h - 1 - b, false, w - 1 - r)) r++;
+      [l, t, r, b].forEach((x, k) => { m[k] = Math.max(m[k], x ? (x + 1) / s : 0); });
+    }
+    pl.step(v.dur / n);
+  }
+  return m.map((x, k) => Math.min(x, 0.05 * (k % 2 ? v.h : v.w)));        // a side that opens wide (an effect, not the background) is not chased
 }
 
 // a playing copy: step(dt) moves it on (physics included), so frames taken one loop after the start repeat seamlessly
@@ -133,8 +154,17 @@ export function drawOver(v, pl, V, r, bg, at, sat = 1) {
   return [x, y, w, h];
 }
 
+// The region is the first pose's; some sets move their background during the loop (VT30004 sinks by about 1% half
+// way), and a frame showing the region's edge then got black rows there: an upright iPad shows the band's top edge
+// mid-screen as a line (2026-12-14). Drawing keeps r inside what stays covered all loop (v.safe), shrinking a rectangle
+// that reaches past that a little about its centre.
+function inside(v, r) {
+  const [l, t, rr, b] = v.safe, W = v.w - l - rr, H = v.h - t - b, s = Math.min(1, W / r[2], H / r[3]), w = r[2] * s, h = r[3] * s;
+  return [Math.min(Math.max(r[0] + (r[2] - w) / 2, l), v.w - rr - w), Math.min(Math.max(r[1] + (r[3] - h) / 2, t), v.h - b - h), w, h];
+}
 // the pose of pl onto V = { ctx, w, h }, showing source rectangle r = [x, y, w, h] (r has V's aspect)
 export function draw(v, pl, V, r, alpha = 1) {
+  r = inside(v, r);
   paint(pl.sk, V.w, V.h, v.region[0] + r[0] + r[2] / 2, v.region[3] - r[1] - r[3] / 2, V.w / r[2]);
   V.ctx.globalAlpha = alpha; V.ctx.drawImage(glc, 0, 0); V.ctx.globalAlpha = 1;
 }

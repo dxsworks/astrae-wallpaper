@@ -108,6 +108,35 @@ def padv_text(tool):
         print('tablet upright text', m, flush=True)
     os.chdir(here)
 
+# The iPad (iOS): one text layer on the landscape band, and an upright iPad shows only the band's middle (as wide as
+# the band is tall), so the tool's vertical lines near the sides were cut off and the title stood alone. Here they go
+# where the upright screen's sides are, as far in as the phone has them (90 of 1882): the upright iPad reads like the
+# phone, the landscape one has them a little in from the sides (2026-12-14). Sizes and heights stay the tool's.
+def ipad_text(tool):
+    import numpy as np
+    sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
+    import make_new as M
+    T = M.text_layers()
+    android = {m for t, m in ANDROID if t == 'ipad'}
+    for f in sorted(os.listdir(os.path.join(OUT, 'text'))):
+        if not f.startswith('ov_ipad_') or f[8:-4] in android:
+            continue
+        m = f[8:-4]; W, H = (int(v) for v in m.split('x'))
+        side = 90 * H / 1882
+        items = dict(M.text_items(W, H))
+        items['right'] = dict(items['right'], at=((W + H) / 2 - side, items['right']['at'][1]))
+        items['left'] = dict(items['left'], at=((W - H) / 2 + side, items['left']['at'][1]))
+        blk, wht, msk = np.zeros((H, W, 3), np.float32), np.full((H, W, 3), 255, np.float32), np.zeros((H, W, 3), np.float32)
+        for name, c in items.items():
+            blk, wht, msk = M.put(blk, T, name, c), M.put(wht, T, name, c), M.put(msk, T, name, c, plain=True)
+        A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1)
+        C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
+        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_ipad_{m}.png'))
+        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_ipad_{m}.png'))
+        print('ipad text', m, flush=True)
+    os.chdir(here)
+
+
 # ---------------------------------------------------------------- .tendies skeleton
 def tag(v):
     """plist value -> JSON that keeps the types a binary plist distinguishes."""
@@ -253,6 +282,7 @@ if __name__ == '__main__':
     models, arts = pictures(tool)
     android_text(tool)
     padv_text(tool)
+    ipad_text(tool)
     template(gyro)
     chars, const = characters(tool, gyro, a.only)
     jdump(dict(models=models, arts=arts, chars=chars, **const), os.path.join(OUT, 'config.json'))

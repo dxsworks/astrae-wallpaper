@@ -153,6 +153,20 @@ export class Dev {
     return out;
   }
 
+  // A moving picture's band (frames with hard edges) over its still: strips just inside the band's top and bottom,
+  // from that still (whose band edge already fades into the fill), going clear over EDGE_FADE of the band's height, so
+  // the moving band melts into the rows above and below instead of meeting them at a line. [canvas, centre y (pt)]
+  edges(still) {
+    const [, y0, , y1] = this.band, top = pyRound((this.H - y1) * this.px), bot = pyRound((this.H - y0) * this.px), e = Math.round((bot - top) * EDGE_FADE);
+    return [[top, 1], [bot - e, 0]].map(([y, solidAtTop]) => {
+      const c = canvas(this.size[0], e), x = ctx2d(c), g = x.createLinearGradient(0, 0, 0, e);
+      x.drawImage(still, 0, y, this.size[0], e, 0, 0, this.size[0], e);
+      g.addColorStop(0, solidAtTop ? '#000' : 'rgba(0,0,0,0)'); g.addColorStop(1, solidAtTop ? 'rgba(0,0,0,0)' : '#000');
+      x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, this.size[0], e);
+      return [c, this.H - (y + e / 2) / this.px];
+    });
+  }
+
   resize(im) { const c = canvas(...this.size); ctx2d(c).drawImage(im, 0, 0, ...this.size); return c; }
 
   // a canvas-sized picture -> the sharp band alone, at asset scale (a moving picture's frames)
@@ -192,8 +206,13 @@ function entry(d, dev, nm, f, prefix) {
     return [d.layer(`${nm} Still`, W, H, W / 2, H / 2, { img: d.asset(`${prefix}.jpg`, jpg(dev.picture(f.first))) }),
       d.layer(nm, rw * bw, rh * bh, x0 + (rx + rw / 2) * bw, y1 - (ry + rh / 2) * bh, { img: anim.srcs[0], anim })];      // layer y runs up
   }
-  if (dev.band[1] > 0) still.push(d.layer(`${nm} Fill`, W, H, W / 2, H / 2, { img: d.asset(`${prefix}.jpg`, jpg(dev.picture(f.first))) }));
-  return [...still, dev.bandLayer(d, nm, anim.srcs[0], { anim })];
+  let edges = [];
+  if (dev.band[1] > 0) {
+    const base = dev.picture(f.first);
+    still.push(d.layer(`${nm} Fill`, W, H, W / 2, H / 2, { img: d.asset(`${prefix}.jpg`, jpg(base)) }));
+    edges = dev.edges(base).map(([c, y], i) => d.layer(`${nm} Edge${i}`, W, c.height / dev.px, W / 2, y, { img: d.asset(`${prefix}_e${i}.png`, png(c)) }));
+  }
+  return [...still, dev.bandLayer(d, nm, anim.srcs[0], { anim }), ...edges];
 }
 
 // Soft sweep: the leftmost entry as the base; every next one comes in from the right edge behind a soft edge (clear ->
@@ -275,6 +294,7 @@ export function veil(a) {
   }
   x.fillStyle = g; x.fillRect(0, 0, 4, 256); return c;
 }
+const EDGE_FADE = 0.05;
 export const SOFT = 1.6, STEPS = 16;            // soft edge width = SOFT * cfg.band * screen width (tilt-drafts.html "부드러운 쓸기")
 
 const isCh = k => k.startsWith('ch:');

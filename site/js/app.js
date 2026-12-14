@@ -830,7 +830,16 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--foot', do
 window.astrae = {
   build, android, picture,
   // the upright iPad's view of the picture on screen as the file holds it (the square's middle column), fill or not
-  async upright(fill = true) { const k = cur(), dev = new Dev(target, model[mt()], cfg), V = view(canvas(...size())); await need(k); still(V, k); if (fill) V.ctx.canvas.fill = await fillOf(k, dev); const sq = dev.picture(V.ctx.canvas), cw = Math.round(sq.width * (dev.band[3] - dev.band[1]) / dev.H), c = canvas(cw, sq.height); c.getContext('2d').drawImage(sq, -(sq.width - cw) / 2, 0); return c; },
+  // t: a moving picture's frame t seconds in over its still (as the file layers them); withText: the text layer on the band
+  async upright(fill = true, t = null, withText = false) {
+    const k = cur(), dev = new Dev(target, model[mt()], cfg), V = view(canvas(...size())); await need(k); still(V, k); if (fill) V.ctx.canvas.fill = await fillOf(k, dev);
+    const sq = dev.picture(V.ctx.canvas), sx = sq.getContext('2d'), I = imgs[k], [x0, y0, x1, y1] = dev.band, at = [x0 * dev.px, (dev.H - y1) * dev.px, (x1 - x0) * dev.px, (y1 - y0) * dev.px];
+    if (t !== null && I.vt && !I.bg) {
+      const ed = dev.edges(sq), pl = vt.warm(I.vt); pl.step(t); const F = view(canvas(...size())); vt.draw(I.vt, pl, F, R(k)); sx.drawImage(dev.bandPicture(F.ctx.canvas), at[0], at[1], at[2], at[3]);
+      for (const [e, y] of ed) sx.drawImage(e, 0, (dev.H - y) * dev.px - e.height / 2);
+    }
+    const o = ovs[target + model[mt()]]; if (withText && o) sx.drawImage(o.ov, ...at);
+    const cw = Math.round(sq.width * (dev.band[3] - dev.band[1]) / dev.H), c = canvas(cw, sq.height); c.getContext('2d').drawImage(sq, -(sq.width - cw) / 2, 0); return c; },
   layout: () => JSON.parse(localStorage.getItem(KEY)),
   simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas
     const s = parseCaml(caml), c = canvas(Math.round(s.W * o.scale), Math.round(s.H * o.scale)), x = c.getContext('2d');
