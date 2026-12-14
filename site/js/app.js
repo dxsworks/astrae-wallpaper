@@ -92,7 +92,7 @@ function restore() {
     if (isCh(home[t])) home[t] = null;
     if ((artOf(aod[t]) || {}).vt) aod[t] = null;                // the always-on display is one still picture
     const T = (j.text || {})[t];
-    if (T === false) for (const k of [...lens[t], aod[t]]) if (k) text[t][k] = false;        // saved when it was one switch for all
+    if (T === false) { for (const k of [...lens[t], aod[t]]) if (k) text[t][k] = false; }      // saved when it was one switch for all (braces: the else below was the inner if's)
     else if (T && typeof T === 'object') for (const k in T) if (T[k] === false && known(k)) text[t][k] = false;
     aod.ipad = null;
     const q = { 0.5: '0.667', 0.8: '0.85' }[(j.lite || {})[t]] || (j.lite || {})[t];      // 하 was 1/2 at first, 중 0.8
@@ -187,7 +187,9 @@ function tile(k, attr, mid) {       // mid = the centre position of the lock scr
 }
 function marks() {
   document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === (pv ? 'androidpad' : mt())));
-  $('orient').hidden = !pv && mt() !== 'androidpad'; $('orient').value = pv ? 'v' : 'h';
+  $('orient').hidden = $('copyO').hidden = !pv && mt() !== 'androidpad';
+  $('orient').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.o === 'v') === pv));
+  $('copyO').textContent = pv ? '가로 설정 불러오기' : '세로 설정 불러오기'; $('copyO').title = pv ? '가로 화면의 그림·위치·문구를 세로로 가져와요(핸드폰 그림으로 바꿔서)' : '세로 화면의 그림·위치·문구를 가로로 가져와요';
   document.querySelectorAll('[data-a]').forEach(b => {
     b.classList.toggle('on', !ch && b.dataset.a === art);
     b.hidden = !here(artOf(b.dataset.a));
@@ -203,7 +205,8 @@ function marks() {
   const L = lens[ck()], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
-  $('howto').hidden = F.length > 0;                              // until the lock screen has a picture: how to put one in
+  $('howto').hidden = F.length > 0;
+  $('howto').textContent = pv ? '비워 두면 가로 화면 그림을 위아래로 이어서 자동으로 만들어요. 따로 고르려면 그림을 고르고 + 칸을 누르세요' : '그림을 고르고 + 칸을 누르면 들어가요';                              // until the lock screen has a picture: how to put one in
   const moving = [...F, home[ck()], cur()].some(k => k && (artOf(k) || {}).vt);
   $('lite').hidden = !moving; $('lite').value = lite[fk()];
   $('fps').hidden = !moving; $('fps').value = fps[fk()];
@@ -284,13 +287,8 @@ async function need(k) {     // load whatever a key needs to be drawn
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
 }
-const ovUrl = kind => `assets/text/${kind}_${target}_${model[mt()]}.png`;
+const ovUrl = kind => `assets/text/${kind}_${pv ? 'padv' : target}_${model[mt()]}.png`;      // padv: the tablet standing up (extract_assets.padv_text)
 
-// The upright tablet has no text layer of its own: the 20:9 phone one, fitted to the height and centred.
-async function padText() {
-  const [W, H] = size(), fitIn = im => { const c = canvas(W, H), w = Math.round(im.width * H / im.height); c.getContext('2d').drawImage(im, (W - w) / 2, 0, w, H); return c; };
-  return { ov: fitIn(await load('assets/text/ov_iphone_1080x2400.png')), ova: fitIn(await load('assets/text/ova_iphone_1080x2400.png')), masks: {} };
-}
 // iPad: the square around the landscape band, from the picture's phone version (it holds the picture whole: `at` is
 // where, tools/match_v.py; moving pictures have theirs in vt/list.json). Follows the picture's position and zoom.
 let vpair = {};
@@ -311,7 +309,7 @@ async function show() {
   const k = target + model[mt()];
   const keys = [art, cur(), ...lens[ck()], unlock[ck()], aod[ck()], home[ck()]];
   try {
-    if (!ovs[k]) ovs[k] = pv ? await padText() : { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
+    if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
     if (keys.some(q => q && (isCh(q) ? !(chars.get(target + chOf(q)) || {}).data : !imgs[q]))) status('불러오는 중...', true);
     await Promise.all(keys.map(need));
   } catch (e) { return status(e.message); }
@@ -538,7 +536,43 @@ $('swipe').oninput = $('tilt').oninput = draw;
 $('reset').onclick = () => { delete rects[ck()][art]; save(); marks(); draw(); };
 $('chrome').onclick = () => { chrome = !chrome; marks(); draw(); };
 $('model').onchange = e => { model[mt()] = e.target.value; if (mt() === 'padv') model.androidpad = flip(e.target.value); if (mt() === 'androidpad') model.padv = flip(e.target.value); changed(); };
-$('orient').onchange = e => { stop(); pv = e.target.value === 'v'; target = pv ? 'iphone' : 'ipad'; aodView = false; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); };
+$('orient').querySelectorAll('button').forEach(b => b.onclick = () => { stop(); pv = b.dataset.o === 'v'; target = pv ? 'iphone' : 'ipad'; aodView = false; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); });
+// The tablet's other side's composition into this one: each picture as its twin here (g1 <-> g1v, vt30004 <-> vt30004v;
+// your own and characters as they are), a moved one placed where the automatic upright set would show it (the band's
+// square: as wide as the landscape crop, the upright screen's middle) and back. Pictures with no twin are left out.
+const L2V = () => { const [w, h] = model.androidpad.split('x').map(Number); return w / h; };      // the tablet's long side / short side
+function twin(k, up) {
+  if (!k || isCh(k)) return k;
+  const a = artOf(k) || {}; if (!a.only) return k;
+  const t = up ? k + 'v' : k.endsWith('v') ? k.slice(0, -1) : null;
+  return t && artOf(t) && artOf(t).only === (up ? 'iphone' : 'ipad') ? t : null;
+}
+const atOf = k => { const a = artOf(k) || {}; return a.vt ? a.vat : (vpair[k] || {}).at; };      // landscape k inside its phone version
+function twinRect(k, r, up) {          // k = the landscape picture; r is in its pixels going up, in its phone version's coming back
+  const at = atOf(k); if (!at) return null;
+  const f = at[2] / imgs[k].width;
+  if (up) {                               // landscape [x, y, w, h] -> the square's middle column, in the phone version
+    const cx = at[0] + (r[0] + r[2] / 2) * f, cy = at[1] + (r[1] + r[3] / 2) * f, side = r[2] * f;
+    return [cx - side / L2V() / 2, cy - side / 2, side / L2V(), side];
+  }
+  const cx = (r[0] + r[2] / 2 - at[0]) / f, cy = (r[1] + r[3] / 2 - at[1]) / f, side = r[3] / f;
+  return [cx - side / 2, cy - side / L2V() / 2, side, side / L2V()];
+}
+$('copyO').onclick = async () => {
+  const up = pv, from = up ? 'ipad' : 'padv', to = up ? 'padv' : 'ipad';
+  if ((lens[to].some(Boolean) || home[to]) && !confirm(`지금 ${up ? '세로' : '가로'} 화면 구성을 ${up ? '가로' : '세로'} 설정으로 바꿀까요?`)) return;
+  const keys = [...lens[from], home[from]].filter(Boolean), skip = [];
+  await Promise.all(keys.flatMap(k => [need(k), need(twin(k, up))]));
+  const map = k => { const t = twin(k, up); if (k && !t) skip.push(nameOf(k)); return t; };
+  lens[to] = lens[from].map(map); home[to] = isCh(home[from]) ? null : map(home[from]);
+  for (const k of keys) {
+    const t = twin(k, up); if (!t || isCh(k)) continue;
+    if (text[from][k] === false) text[to][t] = false; else delete text[to][t];
+    const r = rects[from][k], m = r && twinRect(up ? k : t, r, up);
+    if (m) { const save = [pv, target]; pv = up; target = up ? 'iphone' : 'ipad'; rects[to][t] = fit(m, t).map(v => Math.round(v * 10) / 10); [pv, target] = save; } else delete rects[to][t];
+  }
+  changed(); status(skip.length ? `${[...new Set(skip)].join(', ')}은(는) ${up ? '세로' : '가로'}용 그림이 없어서 빼고 가져왔어요` : `${up ? '가로' : '세로'} 설정을 가져왔어요`);
+};
 // big view: the preview fills the window; the button, Esc or a tap beside the picture closes it
 const isBig = () => document.body.classList.contains('full');
 const big = on => { document.body.classList.toggle('full', on); $('full').setAttribute('aria-pressed', on); $('full').title = $('full').ariaLabel = on ? '닫기' : '크게 보기 (Esc로 닫기)'; show(); };
@@ -650,12 +684,34 @@ async function android() {
   const was = [pv, target], to = v => { pv = v; target = v ? 'iphone' : 'ipad'; };
   try {
     to(false); const lie = await androidSet('');
-    to(true); if (!filled().length) return done(lie);
-    const k = target + model[mt()]; if (!ovs[k]) ovs[k] = await padText();
-    const up = await androidSet('v_');
+    to(true); const up = filled().length ? await androidSet('v_') : await carried(lie, to);
+    if (!up) return done(lie);
     Object.assign(lie.files, up.files); lie.files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...lie.manifest, portrait: up.manifest }, null, 1));
     return done(lie);
   } finally { [pv, target] = was; }
+}
+// The upright composition left empty: the landscape one carried on, the iPad way. Each picture's square around the
+// band, above and below from its phone version (fillOf; without one, the blurred fill), and the middle column of that.
+// A moving picture keeps the landscape frames, placed where the band is (rect beyond the picture's sides). Its text is
+// the upright layer. Not for a character on the lock screen (null: the landscape one is cut as before).
+async function carried(lie, to) {
+  to(false);
+  const L = lie.manifest.normal; if (L.character) return null;
+  const [W, H] = size(), sq = Object.assign(Object.create(Dev.prototype), { W, H: W, px: 1, size: [W, W], band: [0, (W - H) / 2, W, (W + H) / 2] });
+  const ho = lie.manifest.home, list = [...L.frames.map(e => ({ e, k: e.id, b: baked(e.id) })), ...(ho ? [{ e: ho, k: ho.id, b: false, home: true }] : [])], fixed = fixedText();
+  for (const it of list) { await need(it.k); const V = view(canvas(W, H)); still(V, it.k); V.ctx.canvas.fill = await fillOf(it.k, sq); it.sq = sq.picture(V.ctx.canvas); }
+  to(true);
+  const k = target + model[mt()]; if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
+  const files = {}, out = (it, name) => {
+    const c = canvas(H, W); c.getContext('2d').drawImage(it.sq, -(W - H) / 2, 0); if (it.b) words(view(c), it.k);
+    const e = { kind: 'picture', id: it.k, file: name, ...(it.home ? {} : { pos: it.e.pos }) }, r = it.e.anim && it.e.anim.rect;
+    if (r && !it.b) e.anim = { ...it.e.anim, rect: [(-(W - H) / 2 + r[0] * W) / H, ((W - H) / 2 + r[1] * H) / W, r[2] * W / H, r[3] * H / W] };   // its text would be the landscape one: still
+    return png(c)().then(b => (files[name] = b, e));
+  };
+  const frames = []; for (const [n, it] of list.filter(x => !x.home).entries()) frames.push(await out(it, `v_normal${n + 1}_${it.k}.png`));
+  const hit = list.find(x => x.home), h = hit ? await out(hit, `v_home_${hit.k}.png`) : null;
+  if (fixed) files['v_text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
+  return { files, manifest: { target, size: [H, W], text: fixed ? 'v_text.png' : null, carried: true, normal: { ...L, frames, character: null }, home: h } };
 }
 async function androidSet(pre) {
   const all = filled(), own = all.find(f => isCh(f.k)), F = all.filter(f => !isCh(f.k));
@@ -694,7 +750,7 @@ async function androidSet(pre) {
       files[h.file] = await png(m.first)();
     }
   }
-  if (fixedText()) files[pre + 'text.png'] = pv ? await png(ovs[target + model[mt()]].ov)() : new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
+  if (fixedText()) files[pre + 'text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
   const manifest = { target, size: size(), text: fixedText() ? pre + 'text.png' : null,
     normal: { effect: character ? 'character' : frames.length > 1 ? 'lenticular' : 'fixed', order: 'pos -1 (left tilt) .. 0 (centre, at rest) .. +1 (right tilt)', frames, character }, home: h };
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 1));

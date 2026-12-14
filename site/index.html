@@ -173,6 +173,7 @@
   }
   /* big view (phone and PC): the preview alone on black, as large as the window allows; the same button closes it */
   main { position: relative; }
+  #bar #orient { margin: 0; padding: 3px; min-width: 120px; } #bar #orient button { height: 30px; padding: 0 12px; }
   #full { position: absolute; top: 12px; right: 12px; z-index: 3; width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #0009; border: 1px solid #ffffff1f; color: var(--fg); backdrop-filter: blur(6px); }
   #full:hover { background: #000c; }
   #full svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -225,7 +226,8 @@
   <div id="hint" hidden></div>
   <button id="full" type="button" aria-pressed="false" aria-label="크게 보기" title="크게 보기 (Esc로 닫기)"><svg class="o" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="bar">
-    <select id="orient" hidden aria-label="태블릿 방향" title="태블릿을 세로로 세웠을 때는 핸드폰 그림으로 따로 채워요"><option value="h">가로 화면</option><option value="v">세로 화면</option></select>
+    <div id="orient" class="seg" hidden role="group" aria-label="태블릿 방향" title="태블릿을 세웠을 때는 따로 채워요. 비워 두면 가로 그림을 이어서 자동으로 만들어요"><button data-o="h">가로</button><button data-o="v">세로</button></div>
+    <button id="copyO" hidden></button>
     <label id="zoomBox" title="드래그: 이동 · 휠이나 두 손가락: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
     <button id="reset">처음 위치</button>
     <label id="textBox" class="switch" title="이 그림에 제목(Astrae Oratio), 세로 문구, 라이선스를 얹어요. 그림마다 따로 정해요"><input type="checkbox" id="textOn">제목·문구</label>

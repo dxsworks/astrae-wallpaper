@@ -81,6 +81,33 @@ def android_text(tool):
         print('android text', m, flush=True)
     os.chdir(here)
 
+
+# The Android tablet standing up (app.js 'padv', the tablet sizes turned): the phone layout (make_new.text_items portrait)
+# with the scale halfway between the phone's by width and by height, as a tablet is wider than a phone; the right lines
+# start a little higher so they end above the title (tab-drafts / 2026-12-14).
+PADV = ('1600x2560', '1600x2400')
+
+
+def padv_text(tool):
+    import numpy as np
+    sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
+    import make_new as M
+    T = M.text_layers()
+    for m in PADV:
+        W, H = (int(v) for v in m.split('x'))
+        u = (W / 1882 + H / (1882 * 2400 / 1080)) / 2
+        items = [('title', dict(s=1.2547 * u, at=(W / 2, 0.5125 * H), shadow=0.45)), ('right', dict(s=1.1 * u, at=(W - 90 * u, 0.19 * H), shadow=0.45)),
+                 ('left', dict(s=1.1 * u, at=(90 * u, 0.71 * H), shadow=0.45)), ('lic', dict(s=u, at=(W / 2, 0.962 * H), shadow=0.35))]
+        blk, wht, msk = np.zeros((H, W, 3), np.float32), np.full((H, W, 3), 255, np.float32), np.zeros((H, W, 3), np.float32)
+        for name, c in items:
+            blk, wht, msk = M.put(blk, T, name, c), M.put(wht, T, name, c), M.put(msk, T, name, c, plain=True)
+        A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1)
+        C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
+        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_padv_{m}.png'))
+        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_padv_{m}.png'))
+        print('tablet upright text', m, flush=True)
+    os.chdir(here)
+
 # ---------------------------------------------------------------- .tendies skeleton
 def tag(v):
     """plist value -> JSON that keeps the types a binary plist distinguishes."""
@@ -225,6 +252,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     models, arts = pictures(tool)
     android_text(tool)
+    padv_text(tool)
     template(gyro)
     chars, const = characters(tool, gyro, a.only)
     jdump(dict(models=models, arts=arts, chars=chars, **const), os.path.join(OUT, 'config.json'))
