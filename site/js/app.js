@@ -54,7 +54,7 @@ const isLite = im => im && im.naturalWidth && im.naturalWidth < im.width;
 const sharpening = new Set();
 function sharpen(k) {
   if (sharpening.has(k)) return; sharpening.add(k);
-  load(`assets/art/${k}.webp`).then(im => { if (isLite(imgs[k])) { imgs[k] = im; draw(); } }, () => {}).finally(() => sharpening.delete(k));
+  load(`assets/art/${k}.webp`).then(im => { if (isLite(imgs[k])) { imgs[k] = im; show(); } }, () => {}).finally(() => sharpening.delete(k));
 }
 const isCh = k => typeof k === 'string' && k.startsWith('ch:');
 const cur = () => ch ? 'ch:' + ch : art;                      // what the canvas shows now
@@ -373,7 +373,7 @@ function pixels() {
   realSize(); const [W, H] = size(), p = Math.min(1, parseFloat(cv.style.width) * devicePixelRatio / W), w = Math.round(W * p);
   if (cv.width === w) return false; cv.width = w; cv.height = Math.round(H * p); return true;
 }
-addEventListener('resize', () => cfg && pixels() && draw());
+addEventListener('resize', () => cfg && pixels() && show());      // show, not draw: a picture being switched to may not be loaded yet
 
 // same rule as make_new.fit: keep centre and height, force the canvas aspect, stay inside the picture
 function fit(r, id = art) {
