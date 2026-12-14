@@ -45,6 +45,17 @@ const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(
 const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
 const load = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error(src + ' 을(를) 불러오지 못했어요')); i.src = src; });
 const size = () => model[mt()].split('x').map(Number);
+// The preview loads each picture at half size first (assets/art_s, tools/lite_art.py): its width/height are set to the
+// full picture's so every position stays in full-size pixels, and blit() scales the cut to the pixels it really has.
+// The full one comes when the preview is drawn bigger than the half holds, and always for the files (hi).
+let liteSizes = {}, hi = false;
+const blit = (x, im, sx, sy, sw, sh, ...d) => { const f = (im.naturalWidth || im.width) / im.width; x.drawImage(im, sx * f, sy * f, sw * f, sh * f, ...d); };
+const isLite = im => im && im.naturalWidth && im.naturalWidth < im.width;
+const sharpening = new Set();
+function sharpen(k) {
+  if (sharpening.has(k)) return; sharpening.add(k);
+  load(`assets/art/${k}.webp`).then(im => { if (isLite(imgs[k])) { imgs[k] = im; draw(); } }, () => {}).finally(() => sharpening.delete(k));
+}
 const isCh = k => typeof k === 'string' && k.startsWith('ch:');
 const cur = () => ch ? 'ch:' + ch : art;                      // what the canvas shows now
 const artOf = k => cfg.arts.find(a => a.id === k);
@@ -128,7 +139,7 @@ async function init() {
       { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx, vbg: v.bg, vat: v.at },
       { id: v.id + 'v', label: v.label, vt: v.id, bg: v.bg, at: v.at, sat: v.sat, thumb: `assets/thumb/${v.bg}.jpg`, only: 'iphone' });
     else cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, fx: (artOf(v.still) || {}).fx });
-  vpair = await fetch('assets/vpair.json').then(r => r.ok ? r.json() : {}, () => ({}));
+  [vpair, liteSizes] = await Promise.all(['assets/vpair.json', 'assets/art_s/sizes.json'].map(u => fetch(u).then(r => r.ok ? r.json() : {}, () => ({}))));
   restore();
   model.padv = flip(model.androidpad);
   art = cfg.arts.find(here).id;
@@ -185,6 +196,14 @@ function tile(k, attr, mid) {       // mid = the centre position of the lock scr
   return k ? `<button class="tile full${mid ? ' mid' : ''}" ${attr} title="${nameOf(k)} · 누르면 빠져요" aria-label="${nameOf(k)} 빼기"><img src="${thumbOf(k)}" alt="">${CLOSE}</button>`
            : `<button class="tile${mid ? ' mid' : ''}" ${attr} title="지금 보는 것 넣기" aria-label="지금 보는 것 넣기">${PLUS}</button>`;
 }
+// the tablet's other side next to this one, to see both: its lock pictures and home, small; a press goes there
+function other(up) {
+  const key = up ? 'padv' : 'ipad', L = lens[key], n = L.filter(Boolean).length, s = up ? '세로' : '가로';
+  const mini = (k, mid) => `<span class="tile${mid ? ' mid' : ''}${k ? ' full' : ''}">${k ? `<img src="${thumbOf(k)}" alt="">` : ''}</span>`;
+  return `<button class="other ${up ? 'after' : 'before'}" data-go="${up ? 'v' : 'h'}" title="${n ? `${s} 화면: ${L.filter(Boolean).map(nameOf).join(', ')}` : up ? '세로 화면: 비워 두면 가로 그림을 이어서 자동으로 만들어요' : '가로 화면: 비어 있음'} · 누르면 ${s} 화면으로 가요">` +
+    `<div class="rl" data-short="${s}">${s} 화면<span>${n ? `그림 ${n}장` : up ? '자동' : '비어 있음'}</span></div>` +
+    `<div class="tiles">${L.map((k, i) => mini(k, i === 1)).join('')}<i class="osep"></i>${mini(home[key])}</div></button>`;
+}
 function marks() {
   document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === (pv ? 'androidpad' : mt())));
   $('orient').hidden = $('copyO').hidden = !pv && mt() !== 'androidpad';
@@ -211,13 +230,16 @@ function marks() {
   $('lite').hidden = !moving; $('lite').value = lite[fk()];
   $('fps').hidden = !moving; $('fps').value = fps[fk()];
   const how = !F.length ? '비어 있음' : own ? '영지선언 · 기울이면 눈을 떠요' :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
-  $('roles').innerHTML =
-    `<div><div class="rl" data-short="잠금화면">잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
+  const tab = pv || mt() === 'androidpad', side = tab ? (pv ? '세로 ' : '가로 ') : '';
+  $('roles').innerHTML = (tab && pv ? other(false) : '') +
+    `<div><div class="rl" data-short="${side}잠금">${side}잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 1) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 1)).join('') +
     `</div></div>` +
     (AND() ? '' : `<div><div class="rl" data-short="밀어 올림">밀어 올릴 때</div><div class="tiles" title="${unlock[ck()] ? nameOf(unlock[ck()]) : '안 씀'}">${tile(unlock[ck()], 'data-role="unlock"')}</div></div>`) +
-    `<div><div class="rl" data-short="홈">홈 화면${home[ck()] ? '' : `<span>${AND() ? '잠금화면 가운데 그림' : unlock[ck()] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[ck()] ? nameOf(home[ck()]) : AND() ? '비워 두면 잠금화면 가운데 그림이 홈 화면에 나와요' : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[ck()], 'data-role="home"')}</div></div>` +
-    (HAS_AOD() ? `<div><div class="rl" data-short="AOD">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[ck()] ? nameOf(aod[ck()]) : '잠금화면과 같게'}">${tile(aod[ck()], 'data-role="aod"')}</div></div>` : '');
+    `<div><div class="rl" data-short="${side}홈">${side}홈 화면${home[ck()] ? '' : `<span>${AND() ? '잠금화면 가운데 그림' : unlock[ck()] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[ck()] ? nameOf(home[ck()]) : AND() ? '비워 두면 잠금화면 가운데 그림이 홈 화면에 나와요' : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[ck()], 'data-role="home"')}</div></div>` +
+    (HAS_AOD() ? `<div><div class="rl" data-short="AOD">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[ck()] ? nameOf(aod[ck()]) : '잠금화면과 같게'}">${tile(aod[ck()], 'data-role="aod"')}</div></div>` : '') +
+    (tab && !pv ? other(true) : '');
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => $('orient').querySelector(`[data-o="${b.dataset.go}"]`).click());
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     const k = cur();
@@ -277,13 +299,19 @@ function character(id) {
   }
   return chars.get(key).ready;
 }
-async function need(k) {     // load whatever a key needs to be drawn
+const pend = new Map();
+function need(k) {           // load whatever a key needs to be drawn (once: a hover may have started it)
   if (!k) return;
+  const key = hi + k; if (!pend.has(key)) pend.set(key, need1(k).finally(() => pend.delete(key)));
+  return pend.get(key);
+}
+async function need1(k) {
   if (isCh(k)) await character(k.slice(3));
-  else if (!imgs[k]) {
+  else if (!imgs[k] || hi && isLite(imgs[k])) {
     const a = artOf(k) || {};
     if (a.bg) { const [v, im] = await Promise.all([vt.load(a.vt), load(`assets/art/${a.bg}.webp`)]); imgs[k] = { width: im.width, height: im.height, vt: v, bg: im, at: a.at, sat: a.sat }; }
     else if (a.vt) { const v = await vt.load(a.vt); imgs[k] = { width: v.w, height: v.h, vt: v }; }      // size is all fit() needs
+    else if (!a.src && !hi && liteSizes[k]) { const im = await load(`assets/art_s/${k}.webp`); [im.width, im.height] = liteSizes[k]; if (!imgs[k]) imgs[k] = im; }
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
 }
@@ -298,9 +326,9 @@ async function fillOf(k, dev) {
   await Promise.all([need(k), need(m.v)]);
   const B = imgs[m.v], [x, y, w] = R(k), h = R(k)[3], f = m.at[2] / imgs[k].width, side = w * f;
   const cx = m.at[0] + (x + w / 2) * f, cy = m.at[1] + (y + h / 2) * f, S = dev.size[0], c = canvas(S, S), cx2 = c.getContext('2d');
-  cx2.imageSmoothingQuality = 'high'; cx2.drawImage(B, cx - side / 2, cy - side / 2, side, side, 0, 0, S, S);
+  cx2.imageSmoothingQuality = 'high'; blit(cx2, B, cx - side / 2, cy - side / 2, side, side, 0, 0, S, S);
   // zoomed in, the rows just past the band are still in the picture itself: those from it, sharper than the phone version
-  if (!a.vt) cx2.drawImage(imgs[k], x, y + h / 2 - w / 2, w, w, 0, 0, S, S);
+  if (!a.vt) blit(cx2, imgs[k], x, y + h / 2 - w / 2, w, w, 0, 0, S, S);
   return c;
 }
 let token = 0;
@@ -387,7 +415,11 @@ function still(V, k, closed = false, alpha = 1) {      // a picture at its saved
     } else if (S) { S.ctx.clearRect(0, 0, S.w, S.h); vt.draw(v, pl, S, R(k)); V.ctx.drawImage(S.ctx.canvas, 0, 0, V.w, V.h); }
     else vt.draw(v, pl, V, R(k), alpha);
   }
-  else { const r = R(k); V.ctx.drawImage(imgs[k], r[0], r[1], r[2], r[3], 0, 0, V.w, V.h); }
+  else {
+    const im = imgs[k], r = R(k);
+    if (isLite(im) && V.ctx.canvas === cv && V.w > r[2] * im.naturalWidth / im.width) sharpen(k);
+    blit(V.ctx, im, r[0], r[1], r[2], r[3], 0, 0, V.w, V.h);
+  }
   V.ctx.globalAlpha = 1;
 }
 function mask(o, w, h) {                 // plain text alpha at this size (kept for the preview size only)
@@ -658,7 +690,7 @@ async function aodVeil() {           // the veil's darkness for this composition
   const S = { playing: true, aodView: true, p: 0, tilt: 0, chrome: false, preview: false };
   paint(view(canvas(...size())), S); return S.veil;
 }
-async function build(variant = $('ios').value) {
+async function build_(variant = $('ios').value) {
   const F = filled();
   if (!F.length) throw new Error('잠금화면에 한 장은 넣어 주세요');
   status('만드는 중...');
@@ -678,7 +710,7 @@ async function build(variant = $('ios').value) {
 // goes in as its tilt scene (the layer tree sim.js draws, with its tilt bindings) and the pictures it cuts from.
 // The tablet's file holds both: lying down (the iPad-like composition) and, when its upright one has a picture, standing
 // up (manifest "portrait", its files named v_...). The app picks by the screen's shape each time it is drawn.
-async function android() {
+async function android_() {
   const done = async s => { status('압축하는 중...'); return { blob: await zip(s.files), F: s.F, home: s.home }; };
   if (!(AND() && (pv || target === 'ipad'))) return done(await androidSet(''));
   const was = [pv, target], to = v => { pv = v; target = v ? 'iphone' : 'ipad'; };
@@ -690,6 +722,9 @@ async function android() {
     return done(lie);
   } finally { [pv, target] = was; }
 }
+// the files always from the full pictures
+const withFull = async (f, a) => { hi = true; try { return await f(...a); } finally { hi = false; } };
+const build = (...a) => withFull(build_, a), android = (...a) => withFull(android_, a);
 // The upright composition left empty: the landscape one carried on, the iPad way. Each picture's square around the
 // band, above and below from its phone version (fillOf; without one, the blurred fill), and the middle column of that.
 // A moving picture keeps the landscape frames, placed where the band is (rect beyond the picture's sides). Its text is
@@ -781,6 +816,12 @@ const make = () => working(async () => {
   return `배경화면 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
 });
 
+// start loading a picture or character as soon as a finger lands on it or the mouse rests on it
+let warmT;
+document.addEventListener('pointerover', e => {
+  clearTimeout(warmT); const b = e.target.closest('[data-a],[data-c]'); if (!b) return;
+  warmT = setTimeout(() => need(b.dataset.a || 'ch:' + b.dataset.c)?.catch(() => {}), e.pointerType === 'mouse' ? 120 : 0);
+});
 new ResizeObserver(() => document.documentElement.style.setProperty('--top', $('topbar').offsetHeight + 'px')).observe($('topbar'));
 new ResizeObserver(() => document.documentElement.style.setProperty('--foot', document.querySelector('footer').offsetHeight + 'px')).observe(document.querySelector('footer'));
 // for checking the result against the Python tool (DEVELOP.md "확인"): the assembled file, its layout, a rendering of its CAML

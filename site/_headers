@@ -1,0 +1,18 @@
+# Pictures, moving pictures, characters and text layers: used for a day without asking the server again (they change
+# only when the pictures are redone; then a visitor may see the old one for up to a day). The lists stay checked.
+/assets/art/*
+  Cache-Control: public, max-age=86400
+/assets/art_s/*
+  Cache-Control: public, max-age=86400
+/assets/thumb/*
+  Cache-Control: public, max-age=86400
+/assets/vt/*
+  Cache-Control: public, max-age=86400
+/assets/char/*
+  Cache-Control: public, max-age=86400
+/assets/text/*
+  Cache-Control: public, max-age=86400
+/assets/art_s/sizes.json
+  ! Cache-Control
+/assets/vt/list.json
+  ! Cache-Control
