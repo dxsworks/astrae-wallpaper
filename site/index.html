@@ -77,7 +77,7 @@
 
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; gap: 12px; padding: 16px; }
   #what { color: var(--fg-2); font-size: 13px; } #what:empty { display: none; }
-  canvas { max-width: min(100%, calc(100vw - 370px)); max-height: calc(100vh - 130px - var(--top, 120px) - var(--foot, 36px)); border-radius: 4px; box-shadow: 0 0 0 1px var(--muted), 0 12px 40px #0009; cursor: grab; background: #000; touch-action: none; }
+  canvas { max-width: min(100%, calc(100vw - 370px)); max-height: calc(100vh - 130px - var(--top, 120px) - var(--foot, 36px)); max-height: calc(100dvh - 130px - var(--top, 120px) - var(--foot, 36px)); border-radius: 4px; box-shadow: 0 0 0 1px var(--muted), 0 12px 40px #0009; cursor: grab; background: #000; touch-action: none; }
   canvas.drag { cursor: grabbing; } canvas.fixed { cursor: default; }
   #hint { margin: -62px 0 20px; position: relative; pointer-events: none; padding: 6px 12px; border-radius: 999px; background: #000b; color: #fff; font-size: 12px; white-space: nowrap; }  /* sits on the bottom of the picture */
   canvas.device { background: transparent; box-shadow: none; border-radius: 0; filter: drop-shadow(0 12px 30px #000a); }
@@ -225,6 +225,7 @@
   <div id="hint" hidden></div>
   <button id="full" type="button" aria-pressed="false" aria-label="크게 보기" title="크게 보기 (Esc로 닫기)"><svg class="o" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="bar">
+    <select id="orient" hidden aria-label="태블릿 방향" title="태블릿을 세로로 세웠을 때는 핸드폰 그림으로 따로 채워요"><option value="h">가로 화면</option><option value="v">세로 화면</option></select>
     <label id="zoomBox" title="드래그: 이동 · 휠이나 두 손가락: 확대 · 방향키: 1px (Shift 10px)">확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"><output id="zv"></output></label>
     <button id="reset">처음 위치</button>
     <label id="textBox" class="switch" title="이 그림에 제목(Astrae Oratio), 세로 문구, 라이선스를 얹어요. 그림마다 따로 정해요"><input type="checkbox" id="textOn">제목·문구</label>

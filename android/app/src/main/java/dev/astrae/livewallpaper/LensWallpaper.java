@@ -116,11 +116,18 @@ public class LensWallpaper extends WallpaperService {
         return out;
     }
 
+    /** A tablet file from the site carries its upright composition as "portrait" (files v_...): that one on a tall
+     *  screen, else the file as it is. */
+    static JSONObject shape(JSONObject man, boolean tall) {
+        JSONObject p = tall ? man.optJSONObject("portrait") : null;
+        return p != null ? p : man;
+    }
+
     /** The manifest the wallpaper will use on a tall screen, for the app's screen. */
     static JSONObject manifest(Context c) throws IOException, JSONException {
         for (Src s : sources(c, false)) {
             try (InputStream in = s.open("manifest.json")) {
-                return readJson(in);
+                return shape(readJson(in), true);
             } catch (IOException e) {
                 // next one
             }
@@ -603,7 +610,7 @@ public class LensWallpaper extends WallpaperService {
             for (Src dir : sources(LensWallpaper.this, w > h)) {
                 JSONObject man;
                 try (InputStream in = dir.open("manifest.json")) {
-                    man = readJson(in);
+                    man = shape(readJson(in), h > w);     // turning the tablet loads again (onSurfaceChanged): one set in memory
                 } catch (IOException e) {
                     continue;
                 }
