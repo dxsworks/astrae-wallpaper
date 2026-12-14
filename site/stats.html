@@ -98,7 +98,7 @@
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
 // the device: an Android file is made on the 안드로이드 / 태블릿 tab, sent with target iphone / ipad (phone / tablet)
-const ANDROID = { '1080x2340': '19.5:9', '1080x2400': '20:9', '1080x2520': '21:9', '2560x1600': '16:10', '2400x1600': '3:2', '1600x2560': '세로 16:10', '1600x2400': '세로 3:2' };   // app.js ANDROID (android, androidpad, padv): a size added there needs a name here
+const ANDROID = { '1080x2340': '19.5:9', '1080x2400': '20:9', '1080x2520': '21:9', '2560x1600': '16:10', '2400x1600': '3:2' };   // app.js ANDROID (android, androidpad; a tablet file holds both ways up and counts as its landscape size): a size added there needs a name here
 const devName = (kind, target) => kind === 'android' ? (target === 'ipad' ? '안드로이드 태블릿' : '안드로이드') : target === 'ipad' ? '아이패드' : '아이폰';
 const modelName = (kind, target, m) => kind === 'android' ? ANDROID[m] || '기종 모름' : (cfg.models[target] || {})[m] || m;   // before the Android tabs an Android file carried an iPhone/iPad size
 const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['android', '구성 파일 · Android', '--s4']];

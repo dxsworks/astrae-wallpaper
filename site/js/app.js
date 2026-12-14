@@ -653,8 +653,9 @@ function count(kind, roles) {
   const anim = [...filled().map(f => f.k), home[ck()]].some(k => k && (artOf(k) || {}).vt);
   const combo = kind === 'android' ? { lock: lens[ck()].map(pub), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx, ...(anim ? { q: +lite[fk()] } : {}) }
     : { lock: lens[ck()].map(pub), unlock: pub(unlock[ck()]), aod: pub(aod[ck()]), ...(home[ck()] ? { home: pub(home[ck()]) } : {}), text: tx, ...(anim ? { q: +lite[target] } : {}) };
-  // the device as the stats know it: an upright Android tablet (pv) still is a tablet, its model the upright size
-  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target: pv ? 'ipad' : target, model: model[mt()], roles, combo }) }).catch(() => {});
+  // the device as the stats know it: on an Android tablet one file holds both ways up, so standing it up (pv) counts as
+  // the same tablet and model (model.padv is always model.androidpad turned)
+  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target: pv ? 'ipad' : target, model: pv ? model.androidpad : model[mt()], roles, combo }) }).catch(() => {});
 }
 // a moving picture on the lock screen as its loop: JPEG frames at the screen's size (fps a second), taken one loop
 // after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
