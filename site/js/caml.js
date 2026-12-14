@@ -134,13 +134,22 @@ export class Dev {
     this.size = [pyRound(this.W * this.px), pyRound(this.H * this.px)];
   }
 
-  // a canvas-sized picture from the tool -> full-canvas asset (iPad: sharp band, blurred fill beyond it)
+  // a canvas-sized picture from the tool -> full-canvas asset (iPad: sharp band, blurred fill beyond it). im.fill, when
+  // the picture has a phone version (app.js fillOf), is the square around the band from that version: an upright iPad
+  // then shows the picture carrying on above and below; rows it does not reach keep the blurred fill
   picture(im) {
     const [x0, y0, x1, y1] = this.band, bs = [pyRound((x1 - x0) * this.px), pyRound((y1 - y0) * this.px)];
-    const band = cover(im, bs);
+    let band = cover(im, bs);
     if (bs[0] === this.size[0] && bs[1] === this.size[1]) return band;
-    const out = blurred(im, this.size);
-    ctx2d(out).drawImage(band, pyRound(x0 * this.px), pyRound((this.H - y1) * this.px));
+    const out = blurred(im, this.size), x = ctx2d(out);
+    if (im.fill) {
+      x.drawImage(im.fill, 0, 0, ...this.size);
+      // the band's top and bottom rows fade into the fill (the same picture, re-saved), so no line shows where they meet
+      const e = Math.round(bs[1] * 0.015), m = canvas(...bs), mx = ctx2d(m), g = mx.createLinearGradient(0, 0, 0, bs[1]);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(e / bs[1], '#000'); g.addColorStop(1 - e / bs[1], '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      mx.drawImage(band, 0, 0); mx.globalCompositeOperation = 'destination-in'; mx.fillStyle = g; mx.fillRect(0, 0, ...bs); band = m;
+    }
+    x.drawImage(band, pyRound(x0 * this.px), pyRound((this.H - y1) * this.px));
     return out;
   }
 

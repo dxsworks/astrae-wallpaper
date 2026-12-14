@@ -34,6 +34,7 @@ functions/            Cloudflare Pages Functions. 사이트에서 서버가 하�
 wrangler.toml         Pages 설정: site/ 를 올리고, 횟수를 담는 D1(DB)을 묶는다
 tools/
   extract_assets.py   site/assets 를 다시 뽑는다
+  match_v.py          가로 그림이 핸드폰 세로판 어디에 들어 있는지 찾아 site/assets/vpair.json 에 적는다(세운 아이패드의 위아래 채움)
   sharp_thumbs.py     목록 썸네일을 큰 그림에서 2배(480px)로 다시 만든다. extract_assets.py·hd_art.py 뒤에 돌린다
   sync_guide.py       원본 툴의 적용 가이드를 가져와 사이트에 맞게 고친다
   serve.py            로컬 정적 서버(+ 확인용 파일 받기)
@@ -201,7 +202,7 @@ python tools/fetch_vt.py [VT30016 ...]
 - **실기기 적용은 확인하지 못했다.** 이 사이트가 만든 파일도, 비교 대상인 파이썬 결과도 Erosion·Nugget으로 실제 기기에 넣어 본 기록이 없다(자이로 프로젝트 README에도 실기기 미확인으로 적혀 있다). 확인한 것은 파이썬 결과와 구조가 같다는 것까지다.
 - Chromium에서만 확인했다. Safari와 Firefox는 돌려 보지 않았다. `CompressionStream('deflate-raw')`가 없는 브라우저에서는 zip을 압축 없이 담는다(파일은 유효하다).
 - 휴대폰 화면에서 배치는 맞췄지만 손가락 두 개로 확대하는 동작은 없다. 확대는 슬라이더로 한다.
-- 아이패드는 가로 화면만 미리본다.
+- 아이패드는 가로 화면만 미리본다. 세웠을 때는 정사각형 그림의 가운데 기둥이 보이는데, 띠 위아래를 흐린 채움 대신 그 그림의 핸드폰 세로판으로 채운다(2026-12-14, `app.js` `fillOf`, `caml.js` `Dev.picture`의 `im.fill`). 위치·확대를 따르고, 확대해서 원본 안에 있는 줄은 원본에서 가져온다. 세로판이 다른 구도인 g3·p03·vt02와 내 사진은 흐린 채움 그대로다. 확인은 콘솔에서 `astrae.upright()`(채움) / `astrae.upright(false)`(예전).
 - 캐릭터 한 명을 고르면 그림 10장쯤(1.5MB)을 받고, 풀면 100MB쯤 메모리를 쓴다. 화면이나 구성에 없는 캐릭터는 바로 버린다.
 
 ## 배포

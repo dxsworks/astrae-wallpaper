@@ -125,9 +125,10 @@ async function init() {
   // moving picture plays inside that still at `at` (tools/match_vt.py); the landscape one stays for the iPad.
   for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))
     if (v.bg && artOf(v.bg)) cfg.arts.push(
-      { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx },
+      { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx, vbg: v.bg, vat: v.at },
       { id: v.id + 'v', label: v.label, vt: v.id, bg: v.bg, at: v.at, sat: v.sat, thumb: `assets/thumb/${v.bg}.jpg`, only: 'iphone' });
     else cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, fx: (artOf(v.still) || {}).fx });
+  vpair = await fetch('assets/vpair.json').then(r => r.ok ? r.json() : {}, () => ({}));
   restore();
   model.padv = flip(model.androidpad);
   art = cfg.arts.find(here).id;
@@ -289,6 +290,20 @@ const ovUrl = kind => `assets/text/${kind}_${target}_${model[mt()]}.png`;
 async function padText() {
   const [W, H] = size(), fitIn = im => { const c = canvas(W, H), w = Math.round(im.width * H / im.height); c.getContext('2d').drawImage(im, (W - w) / 2, 0, w, H); return c; };
   return { ov: fitIn(await load('assets/text/ov_iphone_1080x2400.png')), ova: fitIn(await load('assets/text/ova_iphone_1080x2400.png')), masks: {} };
+}
+// iPad: the square around the landscape band, from the picture's phone version (it holds the picture whole: `at` is
+// where, tools/match_v.py; moving pictures have theirs in vt/list.json). Follows the picture's position and zoom.
+let vpair = {};
+async function fillOf(k, dev) {
+  const a = artOf(k) || {}, m = a.vt ? a.vbg && { v: a.vbg, at: a.vat } : vpair[k];
+  if (!m || !dev.band || !(dev.band[1] > 0)) return null;
+  await Promise.all([need(k), need(m.v)]);
+  const B = imgs[m.v], [x, y, w] = R(k), h = R(k)[3], f = m.at[2] / imgs[k].width, side = w * f;
+  const cx = m.at[0] + (x + w / 2) * f, cy = m.at[1] + (y + h / 2) * f, S = dev.size[0], c = canvas(S, S), cx2 = c.getContext('2d');
+  cx2.imageSmoothingQuality = 'high'; cx2.drawImage(B, cx - side / 2, cy - side / 2, side, side, 0, 0, S, S);
+  // zoomed in, the rows just past the band are still in the picture itself: those from it, sharper than the phone version
+  if (!a.vt) cx2.drawImage(imgs[k], x, y + h / 2 - w / 2, w, w, 0, 0, S, S);
+  return c;
 }
 let token = 0;
 async function show() {
@@ -594,7 +609,7 @@ async function frames_(k, dev, withText, q = 1) {
       }
       pic = canvas(crop[4], crop[5]); pic.getContext('2d').drawImage(V.ctx.canvas, crop[0], crop[1], crop[2], crop[3], 0, 0, crop[4], crop[5]);
     } else { vt.draw(v, pl, V, r); if (withText) words(V, k); pic = dev.bandPicture(pic); if (q < 1) pic = shrink(pic, q); }
-    if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); }
+    if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); first.fill = await fillOf(k, dev); }
     const b = await new Promise(ok => pic.toBlob(ok, 'image/jpeg', 0.88));
     out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
     if (i % 10 === 0) status(`만드는 중... 애니메이션 ${i} / ${n}`);
@@ -617,7 +632,7 @@ async function build(variant = $('ios').value) {
   const made = await assemble({
     cfg, target, model: model[mt()], lock: F.map(f => ({ pos: f.p, k: f.k, text: baked(f.k) })), unlock: unlock[ck()], home: home[ck()], aod: aod[ck()],
     text: fixedText(), aodText: !!aod[ck()] && on(aod[ck()]), veil: await aodVeil(),
-    picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); return V.ctx.canvas; },
+    picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); V.ctx.canvas.fill = await fillOf(k, new Dev(target, model[mt()], cfg)); return V.ctx.canvas; },
     animated: (k, dev, withText) => frames_(k, dev, withText, +lite[target]),
     character: async id => { await need('ch:' + id); return C('ch:' + id); },
     textPng: async () => new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer()),
@@ -714,7 +729,10 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--top', $('
 new ResizeObserver(() => document.documentElement.style.setProperty('--foot', document.querySelector('footer').offsetHeight + 'px')).observe(document.querySelector('footer'));
 // for checking the result against the Python tool (DEVELOP.md "확인"): the assembled file, its layout, a rendering of its CAML
 window.astrae = {
-  build, android, picture, layout: () => JSON.parse(localStorage.getItem(KEY)),
+  build, android, picture,
+  // the upright iPad's view of the picture on screen as the file holds it (the square's middle column), fill or not
+  async upright(fill = true) { const k = cur(), dev = new Dev(target, model[mt()], cfg), V = view(canvas(...size())); await need(k); still(V, k); if (fill) V.ctx.canvas.fill = await fillOf(k, dev); const sq = dev.picture(V.ctx.canvas), cw = Math.round(sq.width * (dev.band[3] - dev.band[1]) / dev.H), c = canvas(cw, sq.height); c.getContext('2d').drawImage(sq, -(sq.width - cw) / 2, 0); return c; },
+  layout: () => JSON.parse(localStorage.getItem(KEY)),
   simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas
     const s = parseCaml(caml), c = canvas(Math.round(s.W * o.scale), Math.round(s.H * o.scale)), x = c.getContext('2d');
     render(x, s.layers, s.bind, n => images[n] ? { img: images[n] } : null, { H: s.H, s: o.scale, ox: 0, oy: 0, ...o });
