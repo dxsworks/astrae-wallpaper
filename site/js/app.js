@@ -15,17 +15,17 @@ const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12
 const CLOSE = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></i>';
 let cfg, tpl, target = 'iphone', art, ch = null, playing = false, aodView = false, chrome = true, busy = false;
 // everything below is per device. A "key" is a picture id, or 'ch:<id>' for a character.
-let model = {}, rects = { ipad: {}, iphone: {}, padv: {} };            // rects[ck()][art] = [x, y, w, h] in source px (only pictures you moved)
+let model = {}, rects = { ipad: {}, iphone: {}, padv: {}, foldc: {}, foldm: {}, foldw: {} };            // rects[ck()][art] = [x, y, w, h] in source px (only pictures you moved)
 // lock screen: three positions, [1] = centre (seen holding the phone still), [0] = tilted left, [2] = tilted right; null = empty.
 // (Five felt greedy on an iPhone: iOS eases the tilt back to centre when you hold still, so the ends were hard to keep.)
 // One picture = fixed, several = they change with the tilt. A character takes the centre and stands alone.
-const lens = { ipad: Array(3).fill(null), iphone: Array(3).fill(null), padv: Array(3).fill(null) };
-const unlock = { ipad: null, iphone: null, padv: null };                  // key shown while swiping up, or null = not used
-const aod = { ipad: null, iphone: null, padv: null };                     // key for the always-on display, or null = same as the lock screen
-const home = { ipad: null, iphone: null, padv: null };                    // picture for the home screen (comes in at the end of the swipe), or null
+const lens = { ipad: Array(3).fill(null), iphone: Array(3).fill(null), padv: Array(3).fill(null), foldc: Array(3).fill(null), foldm: Array(3).fill(null), foldw: Array(3).fill(null) };
+const unlock = { ipad: null, iphone: null, padv: null, foldc: null, foldm: null, foldw: null };                  // key shown while swiping up, or null = not used
+const aod = { ipad: null, iphone: null, padv: null, foldc: null, foldm: null, foldw: null };                     // key for the always-on display, or null = same as the lock screen
+const home = { ipad: null, iphone: null, padv: null, foldc: null, foldm: null, foldw: null };                    // picture for the home screen (comes in at the end of the swipe), or null
 const lite = { ipad: '0.85', iphone: '1', android: '1', androidpad: '0.85' };                   // moving pictures' frame size (상 1, 중 0.85, 하 2/3): full size ran an iPad wallpaper out of memory (JetsamEvent)
 const fps = { ipad: '15', iphone: '30', android: '30', androidpad: '15' };      // moving pictures' frames a second, per device; 30 = twice the file (12s at 30, 360 frames, played on an iPhone)
-const fk = () => pv ? 'androidpad' : mt();         // the upright tablet shares the tablet's 화질 and fps
+const fk = () => fd ? 'android' : pv ? 'androidpad' : mt();         // the upright tablet shares the tablet's 화질 and fps, a foldable the phone's
 // Android phones get their own sizes (the picture is made at the phone's size; the app fills the screen with it and cuts
 // what is over). ppi only sets the preview's real size next to the others.
 // By ratio only: a phone with a higher resolution (QHD+) draws the 1080 picture a little bigger, and most of them ship at FHD+.
@@ -35,12 +35,30 @@ const PPI = { '1080x2340': 411, '1080x2400': 393, '1080x2520': 397, '2560x1600':
 // The tablet tab seen upright (pv): a composition of its own from the phone pictures, kept as 'padv' and drawn with the
 // iPhone's rules (target 'iphone'). The app shows it whenever the tablet stands; lying down, the landscape one.
 let pv = false;
-const ck = () => pv ? 'padv' : target;                        // whose composition the slots, positions and switches belong to
+// Foldables (Galaxy Z Fold), picked in the Android tab's list: model -> [name, cover screen, main screen, their inches].
+// One file holds both screens, each a composition of its own, both filled by hand: 'foldc' the cover (the phone's
+// pictures and rules), the main 'foldm', or 'foldw' where it is wider than tall (Fold8: the tablet's pictures and rules,
+// target 'ipad'). fd = the one on screen ('c' cover / 'm' main), '' = not a foldable. Text layers: extract_assets.fold_text.
+const FOLD = { f8: ['Z 폴드8', '1248x1972', '2448x1848', 5.5, 7.6], f8u: ['Z 폴드8 울트라', '1080x2520', '2256x2504', 6.5, 8], f7: ['Z 폴드7', '1080x2520', '1968x2184', 6.5, 8],
+  f6: ['Z 폴드6', '968x2376', '1856x2160', 6.3, 7.6], f5: ['Z 폴드4 · 5', '904x2316', '1812x2176', 6.2, 7.6], f3: ['Z 폴드2 · 3', '832x2268', '1768x2208', 6.2, 7.6], f1: ['폴드 (1세대)', '720x1680', '1536x2152', 4.6, 7.3] };
+let fd = '', fold = { on: false, side: 'c', model: 'f8' };       // fold: the Android tab's choice, kept while you are on another tab
+const wideMain = () => { const [w, h] = FOLD[fold.model][2].split('x'); return +w > +h; };
+const foldKey = s => s === 'c' ? 'foldc' : wideMain() ? 'foldw' : 'foldm';
+function toFold(s) {                   // onto a side of the foldable ('' = off it)
+  fd = s; [, model.foldc, model.foldm] = FOLD[fold.model];
+  if (s) { fold.side = s; target = s === 'm' && wideMain() ? 'ipad' : 'iphone'; }
+}
+// a device with two screens to fill (tablet lying / standing, foldable closed / open): the second one, its key and name
+const two = () => !!fd || pv || mt() === 'androidpad', up = () => fd ? fd === 'm' : pv;
+const sideKey = v => fd ? foldKey(v ? 'm' : 'c') : v ? 'padv' : 'ipad', sideName = v => fd ? (v ? '펼친' : '접은') : v ? '세로' : '가로';
+const both = () => fd ? '폴드는 접은 화면과 펼친 화면을' : '태블릿은 가로와 세로를';
+const tk = () => fd ? 'fold' : pv ? 'padv' : target;           // whose text layers
+const ck = () => fd ? foldKey(fd) : pv ? 'padv' : target;                        // whose composition the slots, positions and switches belong to
 const flip = s => s.split('x').reverse().join('x');
 let andr = false;                                              // the Android tabs: the iPhone's / iPad's composition as the Android app's file
-const mt = () => pv ? 'padv' : AND() ? (target === 'iphone' ? 'android' : 'androidpad') : target;       // the tab: whose model list, frame size, frames a second
-const models = () => ANDROID[mt()] || cfg.models[target];
-const text = { ipad: {}, iphone: {}, padv: {} };                        // title and lines per picture: key -> false when turned off
+const mt = () => fd ? 'fold' + fd : pv ? 'padv' : AND() ? (target === 'iphone' ? 'android' : 'androidpad') : target;       // the tab: whose model list, frame size, frames a second
+const models = () => fd ? { [model.foldc]: 1, [model.foldm]: 1 } : ANDROID[mt()] || cfg.models[target];
+const text = { ipad: {}, iphone: {}, padv: {}, foldc: {}, foldm: {}, foldw: {} };                        // title and lines per picture: key -> false when turned off
 const imgs = {}, ovs = {}, chars = new Map(), $ = id => document.getElementById(id);
 const cv = $('cv'), view = c => ({ ctx: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height });
 const load = src => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error(src + ' 을(를) 불러오지 못했어요')); i.src = src; });
@@ -80,7 +98,7 @@ const known = k => isCh(k) ? cfg.chars.some(c => c.id === k.slice(3)) : cfg.arts
 
 // ---- the composition lives in this browser
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, pv, model, rect: rects, lenticular: lens, unlock, aod, home, text, lite, fps, android: andr, file: $('ios').value })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ rv: 2, target, pv, fd, fold, model, rect: rects, lenticular: lens, unlock, aod, home, text, lite, fps, android: andr, file: $('ios').value })); } catch (e) {}
 }
 // Android: a live wallpaper app (android/) that loads a composition file. Lock screen and home screen only: Android does
 // not tell a wallpaper how far the swipe up has gone, and draws its own always-on display.
@@ -109,15 +127,17 @@ function restore() {
     const q = { 0.5: '0.667', 0.8: '0.85' }[(j.lite || {})[t]] || (j.lite || {})[t];      // 하 was 1/2 at first, 중 0.8
     if (['1', '0.85', '0.667'].includes(q)) lite[t] = q;
   }
-  {
-    const P = 'padv', ok = k => k && known(k) ? k : null;
+  for (const P of ['padv', 'foldc', 'foldm', 'foldw']) {
+    const ok = k => k && known(k) ? k : null;
     for (const [id, r] of Object.entries((j.rect || {})[P] || {})) if (known(id) && Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)) rects[P][id] = r;
     const L = ((j.lenticular || {})[P] || []).map(ok);
     if (L.length === 3) lens[P] = L.map((k, i) => i !== 1 && k && (artOf(k) || {}).vt ? null : k);
     home[P] = isCh((j.home || {})[P]) ? null : ok((j.home || {})[P]);
     for (const k in (j.text || {})[P] || {}) if (j.text[P][k] === false && known(k)) text[P][k] = false;
-    if (j.pv && andr && target === 'iphone') pv = true;
   }
+  if (j.pv && andr && target === 'iphone') pv = true;
+  if (j.fold && j.fold.model in FOLD) fold = { on: !!j.fold.on, side: j.fold.side === 'm' ? 'm' : 'c', model: j.fold.model };
+  if (j.fd && andr && fold.on && !pv) toFold(fold.side);
   for (const t in fps) if (['15', '30'].includes((j.fps || {})[t])) fps[t] = j.fps[t];
   for (const t in ANDROID) {
     if (['1', '0.85', '0.667'].includes((j.lite || {})[t])) lite[t] = j.lite[t];
@@ -141,11 +161,11 @@ async function init() {
     else cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, fx: (artOf(v.still) || {}).fx });
   [vpair, liteSizes] = await Promise.all(['assets/vpair.json', 'assets/art_s/sizes.json'].map(u => fetch(u).then(r => r.ok ? r.json() : {}, () => ({}))));
   restore();
-  model.padv = flip(model.androidpad);
+  model.padv = flip(model.androidpad); toFold(fd);
   art = cfg.arts.find(here).id;
   arts();
   $('targets').innerHTML = [...['iphone', 'ipad'].filter(t => t in cfg.models), 'android', 'androidpad'].map(t => `<button data-t="${t}">${NAMES[t]}</button>`).join('');
-  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { stop(); const t = b.dataset.t; andr = t.startsWith('android'); pv = false; target = { android: 'iphone', androidpad: 'ipad' }[t] || t; aodView = false; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); });
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { stop(); const t = b.dataset.t; andr = t.startsWith('android'); pv = false; target = { android: 'iphone', androidpad: 'ipad' }[t] || t; toFold(t === 'android' && fold.on ? fold.side : ''); aodView = false; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); });
   if (cfg.chars.length) {
     $('charBox').hidden = false;
     $('chars').innerHTML = cfg.chars.map(c => `<button data-c="${c.id}" title="${c.name}"><img src="assets/thumb/ch_${c.id}.jpg" alt="${c.name}" loading="lazy"></button>`).join('');
@@ -198,16 +218,16 @@ function tile(k, attr, mid) {       // mid = the centre position of the lock scr
 }
 // the tablet's other side next to this one, to see both: its lock pictures and home, small; a press goes there
 function other(up) {
-  const key = up ? 'padv' : 'ipad', L = lens[key], n = L.filter(Boolean).length, s = up ? '세로' : '가로';
+  const key = sideKey(up), L = lens[key], n = L.filter(Boolean).length, s = sideName(up);
   const mini = (k, mid) => `<span class="tile${mid ? ' mid' : ''}${k ? ' full' : ''}">${k ? `<img src="${thumbOf(k)}" alt="">` : ''}</span>`;
-  return `<button class="other ${up ? 'after' : 'before'}" data-go="${up ? 'v' : 'h'}" title="${n ? `${s} 화면: ${L.filter(Boolean).map(nameOf).join(', ')}` : `${s} 화면: 비어 있음. 가로와 세로를 둘 다 채워야 파일을 만들 수 있어요`} · 누르면 ${s} 화면으로 가요">` +
+  return `<button class="other ${up ? 'after' : 'before'}" data-go="${up ? 'v' : 'h'}" title="${n ? `${s} 화면: ${L.filter(Boolean).map(nameOf).join(', ')}` : `${s} 화면: 비어 있음. ${both()} 둘 다 채워야 파일을 만들 수 있어요`} · 누르면 ${s} 화면으로 가요">` +
     `<div class="rl" data-short="${s}">${s} 화면<span>${n ? `그림 ${n}장` : '비어 있음'}</span></div>` +
     `<div class="tiles">${L.map((k, i) => mini(k, i === 1)).join('')}<i class="osep"></i>${mini(home[key])}</div></button>`;
 }
 function marks() {
-  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === (pv ? 'androidpad' : mt())));
-  $('orient').hidden = $('copyO').hidden = !pv && mt() !== 'androidpad';
-  $('orient').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.o === 'v') === pv));
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === (fd ? 'android' : pv ? 'androidpad' : mt())));
+  $('orient').hidden = !two(); $('copyO').hidden = !two() || !!fd; $('orient').title = `${both()} 둘 다 채워야 파일을 만들 수 있어요`;
+  $('orient').querySelectorAll('button').forEach(b => { const v = b.dataset.o === 'v'; b.classList.toggle('on', v === up()); b.textContent = fd ? sideName(v) + ' 화면' : sideName(v); });
   $('copyO').textContent = pv ? '가로 설정 불러오기' : '세로 설정 불러오기'; $('copyO').title = pv ? '가로 화면의 그림·위치·문구를 세로로 가져와요(핸드폰 그림으로 바꿔서)' : '세로 화면의 그림·위치·문구를 가로로 가져와요';
   document.querySelectorAll('[data-a]').forEach(b => {
     b.classList.toggle('on', !ch && b.dataset.a === art);
@@ -216,29 +236,32 @@ function marks() {
     if (has && !dot) b.insertAdjacentHTML('beforeend', '<span class="dot" title="위치를 맞춘 그림"></span>'); if (!has && dot) dot.remove();
   });
   document.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
-  const ms = models();
+  const ms = fd ? ANDROID.android : models(), phoneTab = !!fd || mt() === 'android';      // the Android tab's list ends in 폴드, which opens the list of foldables beside it
   $('model').hidden = Object.keys(ms).length < 2;
-  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${k === model[mt()] ? 'selected' : ''} title="${k.replace('x', '×')}">${v}</option>`).join('');
+  $('model').innerHTML = Object.entries(ms).map(([k, v]) => `<option value="${k}" ${!fd && k === model[mt()] ? 'selected' : ''} title="${k.replace('x', '×')}">${v}</option>`).join('') +
+    (phoneTab ? `<option value="fold" ${fd ? 'selected' : ''} title="갤럭시 Z 폴드: 접은 화면과 펼친 화면을 따로 꾸며요">폴드</option>` : '');
+  $('fold').hidden = !fd;
+  $('fold').innerHTML = Object.entries(FOLD).map(([k, v]) => `<option value="${k}" ${k === fold.model ? 'selected' : ''} title="접은 화면 ${v[1].replace('x', '×')} · 펼친 화면 ${v[2].replace('x', '×')}">${v[0]}</option>`).join('');
   $('charName').textContent = ch ? nameOf('ch:' + ch) : '';
   // composition
   const L = lens[ck()], F = L.filter(Boolean), own = chOf(F.find(isCh));     // own = the character that has the lock screen
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
   $('howto').hidden = F.length > 0;
-  $('howto').textContent = pv || mt() === 'androidpad' ? '그림을 고르고 + 칸을 누르면 들어가요. 태블릿은 가로와 세로를 둘 다 채워야 해요' : '그림을 고르고 + 칸을 누르면 들어가요';                              // until the lock screen has a picture: how to put one in
+  $('howto').textContent = two() ? `그림을 고르고 + 칸을 누르면 들어가요. ${both()} 둘 다 채워야 해요` : '그림을 고르고 + 칸을 누르면 들어가요';                              // until the lock screen has a picture: how to put one in
   const moving = [...F, home[ck()], cur()].some(k => k && (artOf(k) || {}).vt);
   $('lite').hidden = !moving; $('lite').value = lite[fk()];
   $('fps').hidden = !moving; $('fps').value = fps[fk()];
   const how = !F.length ? '비어 있음' : own ? '영지선언 · 기울이면 눈을 떠요' :F.length === 1 ? '그림 1장 · 고정' : `그림 ${F.length}장 · 기울이면 바뀌어요`;
-  const tab = pv || mt() === 'androidpad', side = tab ? (pv ? '세로 ' : '가로 ') : '';
-  $('roles').innerHTML = (tab && pv ? other(false) : '') +
+  const tab = two(), side = tab ? sideName(up()) + ' ' : '';
+  $('roles').innerHTML = (tab && up() ? other(false) : '') +
     `<div><div class="rl" data-short="${side}잠금">${side}잠금화면<span>${how}</span></div><div class="tiles" title="왼쪽으로 기울였을 때 ← 가운데 → 오른쪽으로 기울였을 때">` +
     L.map((k, i) => k ? tile(k, `data-s="${i}"`, i === 1) : own ? '<span class="tile ghost"></span>' : tile(null, `data-add="${i}"`, i === 1)).join('') +
     `</div></div>` +
     (AND() ? '' : `<div><div class="rl" data-short="밀어 올림">밀어 올릴 때</div><div class="tiles" title="${unlock[ck()] ? nameOf(unlock[ck()]) : '안 씀'}">${tile(unlock[ck()], 'data-role="unlock"')}</div></div>`) +
     `<div><div class="rl" data-short="${side}홈">${side}홈 화면${home[ck()] ? '' : `<span>${AND() ? '잠금화면 가운데 그림' : unlock[ck()] ? '밀어 올릴 때 그대로' : '잠금화면 그대로'}</span>`}</div><div class="tiles" title="${home[ck()] ? nameOf(home[ck()]) : AND() ? '비워 두면 잠금화면 가운데 그림이 홈 화면에 나와요' : '비워 두면 앞의 화면이 홈 화면에 그대로 남아요'}">${tile(home[ck()], 'data-role="home"')}</div></div>` +
     (HAS_AOD() ? `<div><div class="rl" data-short="AOD">꺼진 화면 (AOD)</div><div class="tiles" title="${aod[ck()] ? nameOf(aod[ck()]) : '잠금화면과 같게'}">${tile(aod[ck()], 'data-role="aod"')}</div></div>` : '') +
-    (tab && !pv ? other(true) : '');
+    (tab && !up() ? other(true) : '');
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => $('orient').querySelector(`[data-o="${b.dataset.go}"]`).click());
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { L[+b.dataset.s] = null; changed(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
@@ -315,7 +338,7 @@ async function need1(k) {
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
 }
-const ovUrl = kind => `assets/text/${kind}_${pv ? 'padv' : target}_${model[mt()]}.png?2`;      // ?2: drawn anew 2026-12-16 (kept a day by browsers); padv: the tablet standing up (extract_assets.padv_text)
+const ovUrl = kind => `assets/text/${kind}_${tk()}_${model[mt()]}.png?2`;      // ?2: drawn anew 2026-12-16 (kept a day by browsers); padv: the tablet standing up (extract_assets.padv_text)
 
 // iPad: the square around the landscape band, from the picture's phone version (it holds the picture whole: `at` is
 // where, tools/match_v.py; moving pictures have theirs in vt/list.json). Follows the picture's position and zoom.
@@ -356,7 +379,7 @@ let licIm; const lic = async () => target === 'ipad' && !AND() ? licIm ||= await
 let token = 0;
 async function show() {
   const my = ++token; marks();
-  const k = target + model[mt()];
+  const k = tk() + model[mt()];
   const keys = [art, cur(), ...lens[ck()], unlock[ck()], aod[ck()], home[ck()]];
   try {
     if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
@@ -383,7 +406,7 @@ function play() { if (!ticking && (imgs[cur()] || {}).vt) { ticking = performanc
 // Show each model at its real size next to the others: the biggest of the family fills the space, smaller screens
 // are smaller in the same ratio. Inches = pixels / ppi (iPhone 460, iPad 264, iPad mini 326).
 function realSize() {
-  const inch = k => { const [w, h] = k.split('x').map(Number), d = AND() ? PPI[k] : target === 'iphone' ? 460 : ['2266x1488', '2048x1536'].includes(k) ? 326 : 264; return [w / d, h / d]; };
+  const inch = k => { const [w, h] = k.split('x').map(Number), d = fd ? Math.hypot(w, h) / FOLD[fold.model][k === model.foldc ? 3 : 4] : AND() ? PPI[k] : target === 'iphone' ? 460 : ['2266x1488', '2048x1536'].includes(k) ? 326 : 264; return [w / d, h / d]; };
   cv.style.width = cv.style.height = '100000px'; const b = cv.getBoundingClientRect();      // the CSS max sizes = the space
   // big view: this model alone fills the window
   const s = Math.min(...(isBig() ? [model[mt()]] : Object.keys(models())).map(k => { const [w, h] = inch(k); return Math.min(b.width / w, b.height / h); }));
@@ -454,7 +477,7 @@ function mask(o, w, h) {                 // plain text alpha at this size (kept 
 }
 // fixed text baked into picture k; 'auto' pictures get navy over light / white over dark and no shadow
 function words(V, k) {
-  const o = ovs[target + model[mt()]];
+  const o = ovs[tk() + model[mt()]];
   if (!k || isCh(k) || !artOf(k).auto) return V.ctx.drawImage(o.ov, 0, 0, V.w, V.h);
   const id = V.ctx.getImageData(0, 0, V.w, V.h), d = id.data, m = mask(o, V.w, V.h);
   for (let i = 0; i < m.length; i++) {
@@ -530,7 +553,7 @@ function draw() {
 // iPad Air 11 (iPadOS 27) lock screen; approximate. iPads with a home button (OLD) have square corners and no bar.
 const OLD = [2224, 2160, 2048];
 function device(V, S) {
-  const [W] = size(), phone = target === 'iphone', and = mt() === 'android' || pv, old = !phone && OLD.includes(W), k = pv ? 2 : and ? W / 393 : phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
+  const [W, H0] = size(), phone = target === 'iphone', main = fd === 'm', and = mt() === 'android' || pv || !!fd, old = !phone && OLD.includes(W), k = main ? W / (W > H0 ? 1040 : 840) : pv ? 2 : and ? W / 393 : phone ? 3 : 2, pt = V.w / (W / k), w = V.w, h = V.h, cx = w / 2, ctx = V.ctx;
   const box = (x, y, bw, bh, r) => { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, r); ctx.fill(); };
   const lock = !S.playing || S.aodView ? 1 : AND() ? 1 - S.p : unlock[ck()] ? 1 - Math.min(S.p / 0.15, 1) : home[ck()] ?1 - Math.max(0, (S.p - cfg.home_at) / (1 - cfg.home_at)) : 1;      // lock-screen items leave as you swipe up
   if (lock > 0) {
@@ -547,14 +570,19 @@ function device(V, S) {
     }
     ctx.globalAlpha = 1;
   }
-  if (phone) {
+  if (main) {                            // a foldable open: the camera hole on the right half, the crease down the middle
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(w * 0.76, 24 * pt, 6 * pt, 0, Math.PI * 2); ctx.fill();
+    const c = 16 * pt, g = ctx.createLinearGradient(cx - c, 0, cx + c, 0);
+    for (const [at, col] of [[0, 'rgba(0,0,0,0)'], [0.4, 'rgba(0,0,0,.14)'], [0.5, 'rgba(255,255,255,.10)'], [0.6, 'rgba(0,0,0,.14)'], [1, 'rgba(0,0,0,0)']]) g.addColorStop(at, col);
+    ctx.fillStyle = g; ctx.fillRect(cx - c, 0, 2 * c, h);
+  } else if (phone) {
     ctx.fillStyle = '#000';
     if (and) { ctx.beginPath(); ctx.arc(cx, 24 * pt, 6 * pt, 0, Math.PI * 2); ctx.fill(); }      // Android: a camera hole
     else if (W === 1170) box(cx - 81 * pt, -20 * pt, 162 * pt, 53 * pt, 20 * pt);      // notch
     else box(cx - 63 * pt, 11 * pt, 126 * pt, 37 * pt, 18.5 * pt);                 // Dynamic Island
   }
   if (!old) { ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; box(cx - 70 * pt * (phone ? 1 : 2), h - 13 * pt, 140 * pt * (phone ? 1 : 2), 5 * pt, 2.5 * pt); ctx.globalAlpha = 1; }
-  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (and ? 40 : phone ? 55 : old ? 0 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = '#000'; box(0, 0, w, h, (main ? 34 : and ? 40 : phone ? 55 : old ? 0 : 18) * pt); ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---- moving the picture (only while a picture is on screen): drag, wheel, two fingers, arrow keys
@@ -589,8 +617,16 @@ $('zoom').oninput = e => { zoomAt(+e.target.value); used(); };
 $('swipe').oninput = $('tilt').oninput = draw;
 $('reset').onclick = () => { delete rects[ck()][art]; save(); marks(); draw(); };
 $('chrome').onclick = () => { chrome = !chrome; marks(); draw(); };
-$('model').onchange = e => { model[mt()] = e.target.value; if (mt() === 'padv') model.androidpad = flip(e.target.value); if (mt() === 'androidpad') model.padv = flip(e.target.value); changed(); };
-$('orient').querySelectorAll('button').forEach(b => b.onclick = () => { stop(); pv = b.dataset.o === 'v'; target = pv ? 'iphone' : 'ipad'; aodView = false; if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); });
+$('model').onchange = e => {
+  const v = e.target.value; stop();
+  if (v === 'fold') { fold.on = true; toFold(fold.side); }
+  else { if (fd) { fold.on = false; toFold(''); target = 'iphone'; } model[mt()] = v; if (mt() === 'padv') model.androidpad = flip(v); if (mt() === 'androidpad') model.padv = flip(v); }
+  if (!here(artOf(art))) art = cfg.arts.find(here).id; changed();
+};
+$('fold').onchange = e => { stop(); fold.model = e.target.value; toFold(fd); if (!here(artOf(art))) art = cfg.arts.find(here).id; changed(); };
+// onto the other way up / the other screen; done once it is drawn
+function toSide(v) { stop(); if (fd) toFold(v ? 'm' : 'c'); else { pv = v; target = pv ? 'iphone' : 'ipad'; } aodView = false; if (!here(artOf(art))) art = cfg.arts.find(here).id; save(); return show(); }
+$('orient').querySelectorAll('button').forEach(b => b.onclick = () => toSide(b.dataset.o === 'v'));
 // The tablet's other side's composition into this one: each picture as its twin here (g1 <-> g1v, vt30004 <-> vt30004v;
 // your own and characters as they are), a moved one placed where the automatic upright set would show it (the band's
 // square: as wide as the landscape crop, the upright screen's middle) and back. Pictures with no twin are left out.
@@ -676,8 +712,9 @@ function count(kind, roles) {
   const combo = kind === 'android' ? { lock: lens[ck()].map(pub), unlock: null, aod: null, ...(roles.home.length ? { home: roles.home[0] } : {}), text: tx, ...(anim ? { q: +lite[fk()] } : {}) }
     : { lock: lens[ck()].map(pub), unlock: pub(unlock[ck()]), aod: pub(aod[ck()]), ...(home[ck()] ? { home: pub(home[ck()]) } : {}), text: tx, ...(anim ? { q: +lite[target] } : {}) };
   // the device as the stats know it: on an Android tablet one file holds both ways up, so standing it up (pv) counts as
-  // the same tablet and model (model.padv is always model.androidpad turned)
-  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target: pv ? 'ipad' : target, model: pv ? model.androidpad : model[mt()], roles, combo }) }).catch(() => {});
+  // the same tablet and model (model.padv is always model.androidpad turned). A foldable is a phone, told apart by its
+  // main screen's size (a cover is as big as a plain phone's screen)
+  fetch('api/made', { method: 'POST', keepalive: true, body: JSON.stringify({ kind, target: fd ? 'iphone' : pv ? 'ipad' : target, model: fd ? model.foldm : pv ? model.androidpad : model[mt()], roles, combo }) }).catch(() => {});
 }
 // a moving picture on the lock screen as its loop: JPEG frames at the screen's size (fps a second), taken one loop
 // after the start so physics has settled and the last frame runs into the first; first = frame 0 at the model's size
@@ -736,6 +773,15 @@ async function build_(variant = $('ios').value) {
 // The tablet's file holds both, each filled by hand: lying down (the iPad-like composition) and standing up (manifest "portrait", its files named v_...). The app picks by the screen's shape each time it is drawn.
 async function android_() {
   const done = async s => { status('압축하는 중...'); return { blob: await zip(s.files), F: s.F, home: s.home }; };
+  if (fd) {                              // a foldable: the main screen, and the cover as "portrait" (the app takes the one nearer the screen's shape)
+    const was = fd;
+    try {
+      toFold('m'); const open = await androidSet('');
+      toFold('c'); const shut = await androidSet('v_');
+      Object.assign(open.files, shut.files); open.files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...open.manifest, portrait: shut.manifest }, null, 1));
+      const on = was === 'c' ? shut : open; return done({ files: open.files, F: on.F, home: on.home });
+    } finally { toFold(was); }
+  }
   if (!(AND() && (pv || target === 'ipad'))) return done(await androidSet(''));
   const was = [pv, target], to = v => { pv = v; target = v ? 'iphone' : 'ipad'; };
   try {
@@ -792,11 +838,11 @@ async function androidSet(pre) {
   return { files, manifest, F: all, home: h && h.id };
 }
 $('ios').onchange = () => { aodView = false; save(); show(); };
-$('tendies').onclick = () => {
-  const tab = pv || mt() === 'androidpad', lack = tab && lens[ck()][1] && !lens[pv ? 'ipad' : 'padv'][1];
-  if (lack) $('orient').querySelector(`[data-o="${pv ? 'h' : 'v'}"]`).click();       // a tablet needs both ways up: go to the one that lacks its centre
+$('tendies').onclick = async () => {
+  const tab = two(), lack = tab && lens[ck()][1] && !lens[sideKey(!up())][1];
+  if (lack) await toSide(!up());       // a tablet needs both ways up, a foldable both screens: go to the one that lacks its centre
   if (!lens[ck()][1]) {                    // an empty centre: holding the phone still shows two pictures split down the middle
-    status(tab ? `${pv ? '세로' : '가로'} 화면의 가운데 칸에 그림을 넣어 주세요. 태블릿은 가로와 세로를 둘 다 채워야 만들 수 있어요` : '가운데 칸에 그림을 넣어 주세요. 폰을 똑바로 들었을 때 보이는 그림이에요');
+    status(tab ? `${sideName(up())} 화면의 가운데 칸에 그림을 넣어 주세요. ${both()} 둘 다 채워야 만들 수 있어요` : '가운데 칸에 그림을 넣어 주세요. 폰을 똑바로 들었을 때 보이는 그림이에요');
     const t = document.querySelector('.tile.mid');
     if (t) { t.classList.remove('need'); void t.offsetWidth; t.classList.add('need'); }
     return;
@@ -806,7 +852,7 @@ $('tendies').onclick = () => {
 const make = () => working(async () => {
   if (AND()) {
     const out = await android();
-    download(out.blob, `astrae_${pv ? 'ipad' : target}_android.zip`);
+    download(out.blob, `astrae_${fd ? 'fold' : pv ? 'ipad' : target}_android.zip`);
     document.dispatchEvent(new Event('astrae:made'));                // device.js: how to load it in the app
     count('android', { lock: out.F.map(f => f.k), home: [out.home].filter(Boolean) });
     return `구성 파일을 저장했어요 · ${(out.blob.size / 1e6).toFixed(1)}MB`;
@@ -838,7 +884,7 @@ window.astrae = {
       const ed = dev.edges(sq), pl = vt.warm(I.vt); pl.step(t); const F = view(canvas(...size())); vt.draw(I.vt, pl, F, R(k)); sx.drawImage(dev.bandPicture(F.ctx.canvas), at[0], at[1], at[2], at[3]);
       for (const [e, y] of ed) sx.drawImage(e, 0, (dev.H - y) * dev.px - e.height / 2);
     }
-    const o = ovs[target + model[mt()]]; if (withText && o) { sx.drawImage(o.ov, ...at); sx.drawImage(await lic(), ...UP_LIC.map(v => v * sq.width)); }
+    const o = ovs[tk() + model[mt()]]; if (withText && o) { sx.drawImage(o.ov, ...at); sx.drawImage(await lic(), ...UP_LIC.map(v => v * sq.width)); }
     const cw = Math.round(sq.width * (dev.band[3] - dev.band[1]) / dev.H), c = canvas(cw, sq.height); c.getContext('2d').drawImage(sq, -(sq.width - cw) / 2, 0); return c; },
   layout: () => JSON.parse(localStorage.getItem(KEY)),
   simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas

@@ -98,7 +98,8 @@
 // an id the config does not know (a removed picture, or junk someone posted) is left out of the lists.
 const $ = id => document.getElementById(id);
 // the device: an Android file is made on the 안드로이드 / 태블릿 tab, sent with target iphone / ipad (phone / tablet)
-const ANDROID = { '1080x2340': '19.5:9', '1080x2400': '20:9', '1080x2520': '21:9', '2560x1600': '16:10', '2400x1600': '3:2' };   // app.js ANDROID (android, androidpad; a tablet file holds both ways up and counts as its landscape size): a size added there needs a name here
+const ANDROID = { '1080x2340': '19.5:9', '1080x2400': '20:9', '1080x2520': '21:9', '2560x1600': '16:10', '2400x1600': '3:2',
+  '2448x1848': '폴드8', '2256x2504': '폴드8 울트라', '1968x2184': '폴드7', '1856x2160': '폴드6', '1812x2176': '폴드4·5', '1768x2208': '폴드2·3', '1536x2152': '폴드1' };   // app.js ANDROID (android, androidpad; a tablet file holds both ways up and counts as its landscape size) and FOLD (a foldable counts as its main screen's size): a size added there needs a name here
 const devName = (kind, target) => kind === 'android' ? (target === 'ipad' ? '안드로이드 태블릿' : '안드로이드') : target === 'ipad' ? '아이패드' : '아이폰';
 const modelName = (kind, target, m) => kind === 'android' ? ANDROID[m] || '기종 모름' : (cfg.models[target] || {})[m] || m;   // before the Android tabs an Android file carried an iPhone/iPad size
 const KINDS = [['ios27', '배경화면 파일 · iOS 27', '--s1'], ['ios26', '배경화면 파일 · iOS 26 이하', '--s2'], ['android', '구성 파일 · Android', '--s4']];

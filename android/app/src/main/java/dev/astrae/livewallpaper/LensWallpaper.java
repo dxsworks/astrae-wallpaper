@@ -116,18 +116,25 @@ public class LensWallpaper extends WallpaperService {
         return out;
     }
 
-    /** A tablet file from the site carries its upright composition as "portrait" (files v_...): that one on a tall
-     *  screen, else the file as it is. */
-    static JSONObject shape(JSONObject man, boolean tall) {
-        JSONObject p = tall ? man.optJSONObject("portrait") : null;
-        return p != null ? p : man;
+    /** A file for a device with two screens carries the second composition as "portrait" (files v_...): a tablet's
+     *  upright one, a foldable's cover. The one whose shape (its "size") is nearer the screen's: a foldable's cover and
+     *  open screen can both be taller than wide. */
+    static JSONObject shape(JSONObject man, int w, int h) {
+        JSONObject p = man.optJSONObject("portrait");
+        return p != null && off(p, w, h) < off(man, w, h) ? p : man;
     }
 
-    /** The manifest the wallpaper will use on a tall screen, for the app's screen. */
-    static JSONObject manifest(Context c) throws IOException, JSONException {
-        for (Src s : sources(c, false)) {
+    static double off(JSONObject m, int w, int h) {
+        JSONArray s = m.optJSONArray("size");
+        if (s == null || s.length() < 2 || w <= 0 || h <= 0) return Double.MAX_VALUE;
+        return Math.abs(Math.log(s.optDouble(0) / s.optDouble(1) * h / w));
+    }
+
+    /** The manifest the wallpaper will use on a w x h screen, for the app's screen. */
+    static JSONObject manifest(Context c, int w, int h) throws IOException, JSONException {
+        for (Src s : sources(c, w > h)) {
             try (InputStream in = s.open("manifest.json")) {
-                return shape(readJson(in), true);
+                return shape(readJson(in), w, h);
             } catch (IOException e) {
                 // next one
             }
@@ -610,7 +617,7 @@ public class LensWallpaper extends WallpaperService {
             for (Src dir : sources(LensWallpaper.this, w > h)) {
                 JSONObject man;
                 try (InputStream in = dir.open("manifest.json")) {
-                    man = shape(readJson(in), h > w);     // turning the tablet loads again (onSurfaceChanged): one set in memory
+                    man = shape(readJson(in), w, h);      // turning the tablet or opening the foldable loads again (onSurfaceChanged): one set in memory
                 } catch (IOException e) {
                     continue;
                 }

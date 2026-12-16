@@ -88,6 +88,38 @@ def android_text(tool):
 PADV = ('1600x2560', '1600x2400')
 
 
+# Foldables (app.js FOLD): the cover screen and the main screen of each model, each a picture of its own size
+# (text/ov_fold_<WxH>.png). A narrow cover takes the phone layout, a wide main (Fold8, 4:3) the tablet one; a cover or
+# main between the two (0.6 .. 0.9 wide) the upright tablet's layout (padv_text): the phone layout scaled halfway
+# between the screen's width and height, so the lines stand at the sides clear of the title.
+FOLD = ('1248x1972', '2448x1848', '1080x2520', '2256x2504', '1968x2184', '968x2376', '1856x2160', '904x2316', '1812x2176',
+        '832x2268', '1768x2208', '720x1680', '1536x2152')
+
+
+def fold_text(tool):
+    import numpy as np
+    sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
+    import make_new as M
+    T = M.text_layers()
+    for m in FOLD:
+        W, H = (int(v) for v in m.split('x'))
+        if W > H or W / H < 0.5:
+            items = M.text_items(W, H)
+        else:
+            u = (W / 1882 + H / (1882 * 2400 / 1080)) / 2
+            items = [('title', dict(s=1.2547 * u, at=(W / 2, 0.5125 * H), shadow=0.45)), ('right', dict(s=1.1 * u, at=(W - 90 * u, 0.19 * H), shadow=0.45)),
+                     ('left', dict(s=1.1 * u, at=(90 * u, 0.71 * H), shadow=0.45)), ('lic', dict(s=u, at=(W / 2, 0.962 * H), shadow=0.35))]
+        blk, wht, msk = np.zeros((H, W, 3), np.float32), np.full((H, W, 3), 255, np.float32), np.zeros((H, W, 3), np.float32)
+        for name, c in items:
+            blk, wht, msk = M.put(blk, T, name, c), M.put(wht, T, name, c), M.put(msk, T, name, c, plain=True)
+        A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1)
+        C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
+        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_fold_{m}.png'))
+        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_fold_{m}.png'))
+        print('fold text', m, flush=True)
+    os.chdir(here)
+
+
 def padv_text(tool):
     import numpy as np
     sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
@@ -279,6 +311,7 @@ if __name__ == '__main__':
     models, arts = pictures(tool)
     android_text(tool)
     padv_text(tool)
+    fold_text(tool)
     ipad_text(tool)
     template(gyro)
     chars, const = characters(tool, gyro, a.only)

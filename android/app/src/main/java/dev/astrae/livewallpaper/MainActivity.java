@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
         state.setVisibility(android.view.View.VISIBLE);
         if (err != null) { state.setText(err); return; }
         try {
-            JSONObject m = LensWallpaper.manifest(this);
+            JSONObject m = LensWallpaper.manifest(this, getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
             JSONArray size = m.getJSONArray("size");
             boolean home = m.optJSONObject("home") != null;
             int n = home ? 2 : 1, gap = Math.round(12 * dp);
