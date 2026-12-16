@@ -118,6 +118,50 @@ function blurred(im, size) {          // soft, darker fill beyond the picture (G
   return c;
 }
 
+// The fill (a phone version: the same picture saved again, but its extension may differ in colour, haze and scale)
+// brought to the band where they meet. Along each seam, D(x) = the band's last rows minus the fill's first rows beyond
+// it, smoothed along x; its mean is added all the way out, fading, and the rest over NEAR of the band's height, so
+// colour and haze run on across the seam. Where the fill truly carries on, D is ~0 and nothing changes. (2026-12-16)
+const NEAR = 0.16;
+export function matched(fill, band, size, top) {
+  const [W, H] = size, bh = band.height, k = Math.max(4, Math.round(bh * 0.015)), c = canvas(W, H), x = ctx2d(c), b = ctx2d(band);
+  x.drawImage(fill, 0, 0, W, H);
+  const cols = (cx, y) => {                                // mean colour of k rows at each x; null where the fill has none
+    const d = cx.getImageData(0, y, W, k).data, o = new Float32Array(W * 3);
+    for (let i = 0; i < W; i++) for (let j = 0; j < k; j++) { const p = (j * W + i) * 4; if (d[p + 3] < 250) return null; for (let q = 0; q < 3; q++) o[i * 3 + q] += d[p + q] / k; }
+    return o;
+  };
+  const r = Math.round(W * 0.02), smooth = a => {          // three box passes along x, ends held
+    for (let n = 0; n < 3; n++) { const o = new Float32Array(a.length); for (let q = 0; q < 3; q++) { const at = i => a[Math.min(Math.max(i, 0), W - 1) * 3 + q]; let s = 0; for (let i = -r; i <= r; i++) s += at(i); for (let i = 0; i < W; i++) { o[i * 3 + q] = s / (2 * r + 1); s += at(i + r + 1) - at(i - r); } } a = o; }
+    return a;
+  };
+  const ease = t => { t = Math.min(Math.max(t, 0), 1); return 1 - t * t * (3 - 2 * t); };
+  for (const [by, fy, y0, y1] of [[0, top - k, 0, top], [bh - k, top + bh, top + bh, H]]) {
+    if (y1 - y0 <= k) continue;
+    const B = cols(b, by), F = cols(x, fy); if (!B || !F) continue;
+    const D = smooth(B.map((v, i) => v - F[i])), m = [0, 0, 0]; D.forEach((v, i) => m[i % 3] += v / W);
+    const e = 2 * k, n = y1 - y0, yy = y0 ? y0 - e : 0, id = x.getImageData(0, yy, W, n + e), d = id.data;      // e: also under the band's fading rows
+    for (let j = 0; j < n + e; j++) {
+      const t = y0 ? j - e : n - 1 - j, far = ease(t / n), near = ease(t / (NEAR * bh));
+      for (let i = 0; i < W; i++) for (let q = 0; q < 3; q++) d[(j * W + i) * 4 + q] += m[q] * far + (D[i * 3 + q] - m[q]) * near;
+    }
+    x.putImageData(id, 0, yy);
+  }
+  return c;
+}
+
+// a picture's top and bottom rows going clear over 1.5% of height h, so no line shows where it meets the fill below it
+export function melt(band, h, up = true, down = true) {
+  const { width: w, height: H } = band, e = Math.round(h * 0.015) / H, m = canvas(w, H), x = ctx2d(m), g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, up ? 'rgba(0,0,0,0)' : '#000'); g.addColorStop(e, '#000'); g.addColorStop(1 - e, '#000'); g.addColorStop(1, down ? 'rgba(0,0,0,0)' : '#000');
+  x.drawImage(band, 0, 0); x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, w, H);
+  return m;
+}
+
+// The licence line an upright iPad shows at its bottom: in the square, below the landscape band, so a landscape iPad
+// never shows it ([x, y, w, h] as fractions of the square, y from the top; extract_assets.ipad_text draws it)
+export const UP_LIC = [0.25, 0.935, 0.5, 0.045];
+
 // Canvas of one device in points (y up), asset scale, and the rectangle a picture from the tool fills
 export class Dev {
   constructor(target, model, cfg) {
@@ -143,13 +187,12 @@ export class Dev {
     if (bs[0] === this.size[0] && bs[1] === this.size[1]) return band;
     const out = blurred(im, this.size), x = ctx2d(out);
     if (im.fill) {
-      x.drawImage(im.fill, 0, 0, ...this.size);
+      x.drawImage(matched(im.fill, band, this.size, pyRound((this.H - y1) * this.px)), 0, 0, ...this.size);
       // the band's top and bottom rows fade into the fill (the same picture, re-saved), so no line shows where they meet
-      const e = Math.round(bs[1] * 0.015), m = canvas(...bs), mx = ctx2d(m), g = mx.createLinearGradient(0, 0, 0, bs[1]);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(e / bs[1], '#000'); g.addColorStop(1 - e / bs[1], '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      mx.drawImage(band, 0, 0); mx.globalCompositeOperation = 'destination-in'; mx.fillStyle = g; mx.fillRect(0, 0, ...bs); band = m;
+      band = melt(band, bs[1]);
     }
     x.drawImage(band, pyRound(x0 * this.px), pyRound((this.H - y1) * this.px));
+    if (im.lic) x.drawImage(im.lic, ...UP_LIC.map((v, i) => v * this.size[i % 2]));          // text baked into this picture
     return out;
   }
 
@@ -330,6 +373,10 @@ export async function assemble(src) {
     layers = layers.concat(lens(d, dev, frames, lock.map(e => e.pos), cfg));
   }
   if (src.text) layers.push(dev.bandLayer(d, 'Text', d.asset('text.png', src.textPng)));
+  if (src.text && src.licPng) {
+    const [x, y, w, h] = UP_LIC;                                        // layer y runs up
+    layers.push(d.layer('Text Upright', w * W, h * H, (x + w / 2) * W, (1 - y - h / 2) * H, { img: d.asset('text_up.png', src.licPng) }));
+  }
   const fade = ramp(0, cfg.fade_in);
   if (src.unlock && isCh(src.unlock)) {
     const C = await src.character(src.unlock.slice(3));

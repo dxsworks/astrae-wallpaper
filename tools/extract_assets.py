@@ -16,7 +16,7 @@ What lands in site/assets/ (everything the site needs, nothing else):
 """
 import sys
 sys.dont_write_bytecode = True          # never leave __pycache__ in the folders we only read
-import argparse, base64, hashlib, json, os, plistlib, shutil, tempfile
+import argparse, base64, hashlib, json, os, plistlib, re, shutil, tempfile
 
 from PIL import Image
 
@@ -108,32 +108,29 @@ def padv_text(tool):
         print('tablet upright text', m, flush=True)
     os.chdir(here)
 
-# The iPad (iOS): one text layer on the landscape band, and an upright iPad shows only the band's middle (as wide as
-# the band is tall), so the tool's vertical lines near the sides were cut off and the title stood alone. Here they go
-# where the upright screen's sides are, as far in as the phone has them (90 of 1882): the upright iPad reads like the
-# phone, the landscape one has them a little in from the sides (2026-12-14). Sizes and heights stay the tool's.
+# The iPad (iOS): one file for both ways up. The text layer sits on the landscape band, so its licence line floated at 85%
+# of an upright screen: it is taken off there (everything below the left lines' end is only the licence), and drawn
+# apart for the square below the band, which only an upright iPad shows (site/js/caml.js UP_LIC, the same numbers).
+UP_LIC = (0.25, 0.935, 0.5, 0.045)
+
+
 def ipad_text(tool):
     import numpy as np
     sys.path.insert(0, tool); here = os.getcwd(); os.chdir(tool)
     import make_new as M
-    T = M.text_layers()
     android = {m for t, m in ANDROID if t == 'ipad'}
     for f in sorted(os.listdir(os.path.join(OUT, 'text'))):
-        if not f.startswith('ov_ipad_') or f[8:-4] in android:
+        m = re.fullmatch(r'ova?_ipad_(\d+x\d+)\.png', f)
+        if not m or m[1] in android:
             continue
-        m = f[8:-4]; W, H = (int(v) for v in m.split('x'))
-        side = 90 * H / 1882
-        items = dict(M.text_items(W, H))
-        items['right'] = dict(items['right'], at=((W + H) / 2 - side, items['right']['at'][1]))
-        items['left'] = dict(items['left'], at=((W - H) / 2 + side, items['left']['at'][1]))
-        blk, wht, msk = np.zeros((H, W, 3), np.float32), np.full((H, W, 3), 255, np.float32), np.zeros((H, W, 3), np.float32)
-        for name, c in items.items():
-            blk, wht, msk = M.put(blk, T, name, c), M.put(wht, T, name, c), M.put(msk, T, name, c, plain=True)
-        A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1)
-        C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
-        Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'text/ov_ipad_{m}.png'))
-        Image.fromarray(np.clip(msk[..., 0], 0, 255).round().astype(np.uint8), 'L').save(os.path.join(OUT, f'text/ova_ipad_{m}.png'))
-        print('ipad text', m, flush=True)
+        p = os.path.join(OUT, 'text', f); a = np.array(Image.open(p)); W, H = (int(v) for v in m[1].split('x'))
+        a[round(H - 150 * W / 2732):] = 0
+        Image.fromarray(a).save(p)
+    S = 2752; x, y, w, h = (v * S for v in UP_LIC); W, H = round(w), round(h)
+    T, c = M.text_layers(), dict(s=0.72 * S / 1882, at=(W / 2, 0.962 * S - y), shadow=0.35)      # the phone's size and height on an upright iPad
+    blk, wht = M.put(np.zeros((H, W, 3), np.float32), T, 'lic', c), M.put(np.full((H, W, 3), 255, np.float32), T, 'lic', c)
+    A = np.clip(1 - (wht - blk).mean(2) / 255, 0, 1); C = np.clip(blk / np.maximum(A, 1e-3)[..., None], 0, 255)
+    Image.fromarray(np.dstack([C, A * 255]).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'text/ov_ipad_lic.png'))
     os.chdir(here)
 
 

@@ -1,6 +1,6 @@
 // The screen: choose pictures / characters, place them, compose lock / swipe-up / home / AOD, preview, export.
 import { parseLayers, bindings, render, parseCaml } from './sim.js';
-import { Dev, assemble, canvas, png, smooth, TIMING, SOFT, VEIL, veil } from './caml.js';
+import { Dev, assemble, canvas, png, smooth, TIMING, SOFT, VEIL, veil, UP_LIC, matched, melt } from './caml.js';
 import { pack, zip } from './tendies.js';
 import * as mine from './mine.js';
 import * as vt from './vt.js';
@@ -136,7 +136,7 @@ async function init() {
   // moving picture plays inside that still at `at` (tools/match_vt.py); the landscape one stays for the iPad.
   for (const v of await fetch('assets/vt/list.json').then(r => r.ok ? r.json() : [], () => []))
     if (v.bg && artOf(v.bg)) cfg.arts.push(
-      { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx, vbg: v.bg, vat: v.at },
+      { id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, only: 'ipad', fx: (artOf(v.still) || {}).fx, vbg: v.bg, vat: v.at, vsat: v.sat },
       { id: v.id + 'v', label: v.label, vt: v.id, bg: v.bg, at: v.at, sat: v.sat, thumb: `assets/thumb/${v.bg}.jpg`, only: 'iphone' });
     else cfg.arts.push({ id: v.id, label: v.label, vt: v.id, thumb: `assets/vt/${v.id}/thumb.jpg`, fx: (artOf(v.still) || {}).fx });
   [vpair, liteSizes] = await Promise.all(['assets/vpair.json', 'assets/art_s/sizes.json'].map(u => fetch(u).then(r => r.ok ? r.json() : {}, () => ({}))));
@@ -200,8 +200,8 @@ function tile(k, attr, mid) {       // mid = the centre position of the lock scr
 function other(up) {
   const key = up ? 'padv' : 'ipad', L = lens[key], n = L.filter(Boolean).length, s = up ? '세로' : '가로';
   const mini = (k, mid) => `<span class="tile${mid ? ' mid' : ''}${k ? ' full' : ''}">${k ? `<img src="${thumbOf(k)}" alt="">` : ''}</span>`;
-  return `<button class="other ${up ? 'after' : 'before'}" data-go="${up ? 'v' : 'h'}" title="${n ? `${s} 화면: ${L.filter(Boolean).map(nameOf).join(', ')}` : up ? '세로 화면: 비워 두면 가로 그림을 이어서 자동으로 만들어요' : '가로 화면: 비어 있음'} · 누르면 ${s} 화면으로 가요">` +
-    `<div class="rl" data-short="${s}">${s} 화면<span>${n ? `그림 ${n}장` : up ? '자동' : '비어 있음'}</span></div>` +
+  return `<button class="other ${up ? 'after' : 'before'}" data-go="${up ? 'v' : 'h'}" title="${n ? `${s} 화면: ${L.filter(Boolean).map(nameOf).join(', ')}` : `${s} 화면: 비어 있음. 가로와 세로를 둘 다 채워야 파일을 만들 수 있어요`} · 누르면 ${s} 화면으로 가요">` +
+    `<div class="rl" data-short="${s}">${s} 화면<span>${n ? `그림 ${n}장` : '비어 있음'}</span></div>` +
     `<div class="tiles">${L.map((k, i) => mini(k, i === 1)).join('')}<i class="osep"></i>${mini(home[key])}</div></button>`;
 }
 function marks() {
@@ -225,7 +225,7 @@ function marks() {
   document.querySelectorAll('[data-c]').forEach(b => { b.classList.toggle('off', !!own && b.dataset.c !== own); });
   $('textOn').checked = on(cur());
   $('howto').hidden = F.length > 0;
-  $('howto').textContent = pv ? '비워 두면 가로 화면 그림을 위아래로 이어서 자동으로 만들어요. 따로 고르려면 그림을 고르고 + 칸을 누르세요' : '그림을 고르고 + 칸을 누르면 들어가요';                              // until the lock screen has a picture: how to put one in
+  $('howto').textContent = pv || mt() === 'androidpad' ? '그림을 고르고 + 칸을 누르면 들어가요. 태블릿은 가로와 세로를 둘 다 채워야 해요' : '그림을 고르고 + 칸을 누르면 들어가요';                              // until the lock screen has a picture: how to put one in
   const moving = [...F, home[ck()], cur()].some(k => k && (artOf(k) || {}).vt);
   $('lite').hidden = !moving; $('lite').value = lite[fk()];
   $('fps').hidden = !moving; $('fps').value = fps[fk()];
@@ -315,22 +315,44 @@ async function need1(k) {
     else imgs[k] = await load(a.src || `assets/art/${k}.webp`);
   }
 }
-const ovUrl = kind => `assets/text/${kind}_${pv ? 'padv' : target}_${model[mt()]}.png`;      // padv: the tablet standing up (extract_assets.padv_text)
+const ovUrl = kind => `assets/text/${kind}_${pv ? 'padv' : target}_${model[mt()]}.png?2`;      // ?2: drawn anew 2026-12-16 (kept a day by browsers); padv: the tablet standing up (extract_assets.padv_text)
 
 // iPad: the square around the landscape band, from the picture's phone version (it holds the picture whole: `at` is
 // where, tools/match_v.py; moving pictures have theirs in vt/list.json). Follows the picture's position and zoom.
 let vpair = {};
 async function fillOf(k, dev) {
-  const a = artOf(k) || {}, m = a.vt ? a.vbg && { v: a.vbg, at: a.vat } : vpair[k];
+  const a = artOf(k) || {}, m = a.vt ? a.vbg && { v: a.vbg, at: a.vat, sat: a.vsat } : vpair[k];
   if (!m || !dev.band || !(dev.band[1] > 0)) return null;
   await Promise.all([need(k), need(m.v)]);
   const B = imgs[m.v], [x, y, w] = R(k), h = R(k)[3], f = m.at[2] / imgs[k].width, side = w * f;
-  const cx = m.at[0] + (x + w / 2) * f, cy = m.at[1] + (y + h / 2) * f, S = dev.size[0], c = canvas(S, S), cx2 = c.getContext('2d');
-  cx2.imageSmoothingQuality = 'high'; blit(cx2, B, cx - side / 2, cy - side / 2, side, side, 0, 0, S, S);
-  // zoomed in, the rows just past the band are still in the picture itself: those from it, sharper than the phone version
-  if (!a.vt) blit(cx2, imgs[k], x, y + h / 2 - w / 2, w, w, 0, 0, S, S);
+  const cx = m.at[0] + (x + w / 2) * f, cy = m.at[1] + (y + h / 2) * f, S = dev.size[0], cx2 = canvas(S, S).getContext('2d'); let c = cx2.canvas;
+  // narrower than the upright screen (VT30002's): it would stand as a box between blurred sides; all blurred then
+  const half = side * (dev.band[3] - dev.band[1]) / dev.H / 2; if (cx - half < -side * 0.01 || cx + half > B.width + side * 0.01) return null;
+  cx2.imageSmoothingQuality = 'high';
+  // the phone version of a moving picture is as vivid as the moving picture drawn saturate(sat) (vt.drawOver); the
+  // band here is the plain moving picture, so the fill comes down to it
+  if (m.sat && m.sat !== 1) cx2.filter = `saturate(${1 / m.sat})`;
+  blit(cx2, B, cx - side / 2, cy - side / 2, side, side, 0, 0, S, S); cx2.filter = 'none';
+  // where the phone version ends a little short of the top or bottom, its last rows mirrored and soft, not a dark bar
+  const pxs = S / side, top = Math.ceil((side / 2 - cy) * pxs) + 1, bot = Math.floor((B.height - cy + side / 2) * pxs) - 1;
+  for (const [y, g, up] of [[top, top, true], [bot, S - bot, false]]) {
+    if (g < 2 || g > S * 0.16) continue;
+    const t = canvas(S, g), tx = t.getContext('2d'); tx.translate(0, g); tx.scale(1, -1);
+    tx.filter = `blur(${Math.min(g / 4, S * 0.006)}px)`; tx.drawImage(c, 0, up ? y : y - g, S, g, 0, 0, S, g);
+    tx.filter = 'none'; tx.globalCompositeOperation = 'destination-over'; tx.drawImage(c, 0, up ? y : y - g, S, g, 0, 0, S, g);
+    cx2.drawImage(t, 0, up ? 0 : y);
+  }
+  // the picture itself often reaches past the band (always when zoomed in): those rows from it, sharper than the phone
+  // version, which is matched to it where it really ends
+  if (!a.vt) {
+    const f = S / w, t = (w / 2 - h / 2 - y) * f, y0 = Math.max(0, Math.round(t)), y1 = Math.min(S, Math.round(t + imgs[k].height * f)), core = canvas(S, y1 - y0), cc = core.getContext('2d');
+    cc.imageSmoothingQuality = 'high'; blit(cc, imgs[k], x, (y0 - t) / f, w, (y1 - y0) / f, 0, 0, S, y1 - y0);
+    c = matched(c, core, [S, S], y0); c.getContext('2d').drawImage(melt(core, S, y0 > 0, y1 < S), 0, y0);
+  }
   return c;
 }
+// the licence line for an upright iPad, below the band (caml.js UP_LIC); the landscape text layer has none
+let licIm; const lic = async () => target === 'ipad' && !AND() ? licIm ||= await load('assets/text/ov_ipad_lic.png') : null;
 let token = 0;
 async function show() {
   const my = ++token; marks();
@@ -677,7 +699,7 @@ async function frames_(k, dev, withText, q = 1) {
       }
       pic = canvas(crop[4], crop[5]); pic.getContext('2d').drawImage(V.ctx.canvas, crop[0], crop[1], crop[2], crop[3], 0, 0, crop[4], crop[5]);
     } else { vt.draw(v, pl, V, r); if (withText) words(V, k); pic = dev.bandPicture(pic); if (q < 1) pic = shrink(pic, q); }
-    if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); first.fill = await fillOf(k, dev); }
+    if (!i) { first = canvas(V.w, V.h); first.getContext('2d').drawImage(V.ctx.canvas, 0, 0); first.fill = await fillOf(k, dev); if (withText) first.lic = await lic(); }
     const b = await new Promise(ok => pic.toBlob(ok, 'image/jpeg', 0.88));
     out.push(new Uint8Array(await b.arrayBuffer())); pl.step(v.dur / n);
     if (i % 10 === 0) status(`만드는 중... 애니메이션 ${i} / ${n}`);
@@ -700,26 +722,25 @@ async function build_(variant = $('ios').value) {
   const made = await assemble({
     cfg, target, model: model[mt()], lock: F.map(f => ({ pos: f.p, k: f.k, text: baked(f.k) })), unlock: unlock[ck()], home: home[ck()], aod: aod[ck()],
     text: fixedText(), aodText: !!aod[ck()] && on(aod[ck()]), veil: await aodVeil(),
-    picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); V.ctx.canvas.fill = await fillOf(k, new Dev(target, model[mt()], cfg)); return V.ctx.canvas; },
+    picture: async (k, withText) => { await need(k); const V = view(canvas(...size())); V.ctx.imageSmoothingQuality = 'high'; still(V, k); if (withText) words(V, k); V.ctx.canvas.fill = await fillOf(k, new Dev(target, model[mt()], cfg)); if (withText) V.ctx.canvas.lic = await lic(); return V.ctx.canvas; },
     animated: (k, dev, withText) => frames_(k, dev, withText, +lite[target]),
     character: async id => { await need('ch:' + id); return C('ch:' + id); },
     textPng: async () => new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer()),
+    licPng: await lic() && (async () => new Uint8Array(await (await fetch(licIm.src)).arrayBuffer())),
   });
   return { ...made, ...await pack(made.doc, made.caml, made.dev, cfg, tpl, variant, t => status('만드는 중... ' + t)) };
 }
 // the composition of this device as the Android app's composition file: manifest.json (the shape of the local tool's
 // make_new.compose) + one PNG per lock picture, the text layer and the home picture. A character on the lock screen
 // goes in as its tilt scene (the layer tree sim.js draws, with its tilt bindings) and the pictures it cuts from.
-// The tablet's file holds both: lying down (the iPad-like composition) and, when its upright one has a picture, standing
-// up (manifest "portrait", its files named v_...). The app picks by the screen's shape each time it is drawn.
+// The tablet's file holds both, each filled by hand: lying down (the iPad-like composition) and standing up (manifest "portrait", its files named v_...). The app picks by the screen's shape each time it is drawn.
 async function android_() {
   const done = async s => { status('압축하는 중...'); return { blob: await zip(s.files), F: s.F, home: s.home }; };
   if (!(AND() && (pv || target === 'ipad'))) return done(await androidSet(''));
   const was = [pv, target], to = v => { pv = v; target = v ? 'iphone' : 'ipad'; };
   try {
     to(false); const lie = await androidSet('');
-    to(true); const up = filled().length ? await androidSet('v_') : await carried(lie, to);
-    if (!up) return done(lie);
+    to(true); const up = await androidSet('v_');
     Object.assign(lie.files, up.files); lie.files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...lie.manifest, portrait: up.manifest }, null, 1));
     return done(lie);
   } finally { [pv, target] = was; }
@@ -727,29 +748,6 @@ async function android_() {
 // the files always from the full pictures
 const withFull = async (f, a) => { hi = true; try { return await f(...a); } finally { hi = false; } };
 const build = (...a) => withFull(build_, a), android = (...a) => withFull(android_, a);
-// The upright composition left empty: the landscape one carried on, the iPad way. Each picture's square around the
-// band, above and below from its phone version (fillOf; without one, the blurred fill), and the middle column of that.
-// A moving picture keeps the landscape frames, placed where the band is (rect beyond the picture's sides). Its text is
-// the upright layer. Not for a character on the lock screen (null: the landscape one is cut as before).
-async function carried(lie, to) {
-  to(false);
-  const L = lie.manifest.normal; if (L.character) return null;
-  const [W, H] = size(), sq = Object.assign(Object.create(Dev.prototype), { W, H: W, px: 1, size: [W, W], band: [0, (W - H) / 2, W, (W + H) / 2] });
-  const ho = lie.manifest.home, list = [...L.frames.map(e => ({ e, k: e.id, b: baked(e.id) })), ...(ho ? [{ e: ho, k: ho.id, b: false, home: true }] : [])], fixed = fixedText();
-  for (const it of list) { await need(it.k); const V = view(canvas(W, H)); still(V, it.k); V.ctx.canvas.fill = await fillOf(it.k, sq); it.sq = sq.picture(V.ctx.canvas); }
-  to(true);
-  const k = target + model[mt()]; if (!ovs[k]) ovs[k] = { ov: await load(ovUrl('ov')), ova: await load(ovUrl('ova')), masks: {} };
-  const files = {}, out = (it, name) => {
-    const c = canvas(H, W); c.getContext('2d').drawImage(it.sq, -(W - H) / 2, 0); if (it.b) words(view(c), it.k);
-    const e = { kind: 'picture', id: it.k, file: name, ...(it.home ? {} : { pos: it.e.pos }) }, r = it.e.anim && it.e.anim.rect;
-    if (r && !it.b) e.anim = { ...it.e.anim, rect: [(-(W - H) / 2 + r[0] * W) / H, ((W - H) / 2 + r[1] * H) / W, r[2] * W / H, r[3] * H / W] };   // its text would be the landscape one: still
-    return png(c)().then(b => (files[name] = b, e));
-  };
-  const frames = []; for (const [n, it] of list.filter(x => !x.home).entries()) frames.push(await out(it, `v_normal${n + 1}_${it.k}.png`));
-  const hit = list.find(x => x.home), h = hit ? await out(hit, `v_home_${hit.k}.png`) : null;
-  if (fixed) files['v_text.png'] = new Uint8Array(await (await fetch(ovUrl('ov'))).arrayBuffer());
-  return { files, manifest: { target, size: [H, W], text: fixed ? 'v_text.png' : null, carried: true, normal: { ...L, frames, character: null }, home: h } };
-}
 async function androidSet(pre) {
   const all = filled(), own = all.find(f => isCh(f.k)), F = all.filter(f => !isCh(f.k));
   if (!all.length) throw new Error('잠금화면에 그림을 한 장은 넣어 주세요');
@@ -795,8 +793,10 @@ async function androidSet(pre) {
 }
 $('ios').onchange = () => { aodView = false; save(); show(); };
 $('tendies').onclick = () => {
+  const tab = pv || mt() === 'androidpad', lack = tab && lens[ck()][1] && !lens[pv ? 'ipad' : 'padv'][1];
+  if (lack) $('orient').querySelector(`[data-o="${pv ? 'h' : 'v'}"]`).click();       // a tablet needs both ways up: go to the one that lacks its centre
   if (!lens[ck()][1]) {                    // an empty centre: holding the phone still shows two pictures split down the middle
-    status('가운데 칸에 그림을 넣어 주세요. 폰을 똑바로 들었을 때 보이는 그림이에요');
+    status(tab ? `${pv ? '세로' : '가로'} 화면의 가운데 칸에 그림을 넣어 주세요. 태블릿은 가로와 세로를 둘 다 채워야 만들 수 있어요` : '가운데 칸에 그림을 넣어 주세요. 폰을 똑바로 들었을 때 보이는 그림이에요');
     const t = document.querySelector('.tile.mid');
     if (t) { t.classList.remove('need'); void t.offsetWidth; t.classList.add('need'); }
     return;
@@ -838,7 +838,7 @@ window.astrae = {
       const ed = dev.edges(sq), pl = vt.warm(I.vt); pl.step(t); const F = view(canvas(...size())); vt.draw(I.vt, pl, F, R(k)); sx.drawImage(dev.bandPicture(F.ctx.canvas), at[0], at[1], at[2], at[3]);
       for (const [e, y] of ed) sx.drawImage(e, 0, (dev.H - y) * dev.px - e.height / 2);
     }
-    const o = ovs[target + model[mt()]]; if (withText && o) sx.drawImage(o.ov, ...at);
+    const o = ovs[target + model[mt()]]; if (withText && o) { sx.drawImage(o.ov, ...at); sx.drawImage(await lic(), ...UP_LIC.map(v => v * sq.width)); }
     const cw = Math.round(sq.width * (dev.band[3] - dev.band[1]) / dev.H), c = canvas(cw, sq.height); c.getContext('2d').drawImage(sq, -(sq.width - cw) / 2, 0); return c; },
   layout: () => JSON.parse(localStorage.getItem(KEY)),
   simulate(caml, images, o) {            // draw a main.caml with the site's renderer: images = name -> <img> / canvas
