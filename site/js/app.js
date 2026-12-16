@@ -395,7 +395,7 @@ function pixels() {
   realSize(); const [W, H] = size(), p = Math.min(1, parseFloat(cv.style.width) * devicePixelRatio / W), w = Math.round(W * p);
   if (cv.width === w) return false; cv.width = w; cv.height = Math.round(H * p); return true;
 }
-addEventListener('resize', () => cfg && pixels() && show());      // show, not draw: a picture being switched to may not be loaded yet
+addEventListener('resize', () => art && pixels() && show());      // show, not draw: a picture being switched to may not be loaded yet
 
 // same rule as make_new.fit: keep centre and height, force the canvas aspect, stay inside the picture
 function fit(r, id = art) {
