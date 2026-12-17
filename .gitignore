@@ -16,3 +16,15 @@ android/build/
 android/app/build/
 android/local.properties
 site/android/
+
+# the local tool and the gyro project (source/): code only. Pictures, game files, results (out/ above), the
+# tool's saved composition, the first Android app and third-party programs stay on this PC
+source/tool/input/
+source/tool/models/
+source/tool/android/
+source/tool/layout.json
+source/gyro/frames/
+source/gyro/sources/
+source/gyro/out_all/
+source/gyro/out_erin/
+source/gyro/tools/Nugget/

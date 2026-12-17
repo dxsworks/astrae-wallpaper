@@ -32,6 +32,9 @@ functions/            Cloudflare Pages Functions. 사이트에서 서버가 하�
   api/made.js         POST /api/made: 내려받을 때 고른 그림·기종을 횟수로 센다
   api/stats.js        GET /api/stats: 대시보드에 줄 합계. x-stats-key 헤더가 STATS_KEY와 같아야 한다
 wrangler.toml         Pages 설정: site/ 를 올리고, 횟수를 담는 D1(DB)을 묶는다
+source/               사이트 자산의 원본. 코드만 git에 있고 그림·게임 파일·결과물은 이 PC에만 둔다(.gitignore)
+  tool/               로컬 파이썬 툴(tool.html, tool_server.py, make_new.py, make_tendies.py), 가이드 원문
+  gyro/               자이로 프로젝트: 캐릭터 프레임, 빌드 코드(build*.py), .tendies 템플릿
 tools/
   extract_assets.py   site/assets 를 다시 뽑는다
   match_v.py          가로 그림이 핸드폰 세로판 어디에 들어 있는지 찾아 site/assets/vpair.json 에 적는다(세운 아이패드의 위아래 채움)
@@ -93,13 +96,13 @@ python tools/serve.py        # http://127.0.0.1:8791/
 
 ## 자산 다시 뽑기
 
-원본은 두 곳이고 둘 다 읽기만 한다.
+원본은 `source/` 아래 두 곳이고 둘 다 읽기만 한다. 2026-12-17에 따로 있던 폴더(`C:\project\wallpaper`, `C:\project\gyro-wallpaper`)를 이 저장소로 옮겼다.
 
-- 로컬 배경화면 툴 폴더: `input/art_*.webp`, `out/tool/`(config.json, 문구 레이어 `ov_*`·`ova_*`, 썸네일, 캐릭터 이름)
-- 자이로 프로젝트(`C:\project\gyro-wallpaper`): 캐릭터 프레임, 빌드 코드, .tendies 템플릿
+- 로컬 배경화면 툴(`source/tool`): `input/art_*.webp`, `out/tool/`(config.json, 문구 레이어 `ov_*`·`ova_*`, 썸네일, 캐릭터 이름)
+- 자이로 프로젝트(`source/gyro`): 캐릭터 프레임, 빌드 코드, .tendies 템플릿
 
 ```
-python tools/extract_assets.py --tool "<배경화면 툴 폴더>" [--gyro C:\project\gyro-wallpaper] [--only CH10001_SUD ...]
+python tools/extract_assets.py [--only CH10001_SUD ...]
 ```
 
 전체는 15분쯤 걸린다. `--only`를 주면 그 캐릭터의 장면만 다시 만든다(그림·템플릿·설정은 매번 새로 쓴다). numpy, scipy, opencv, Pillow가 필요하다(원본 툴과 같다).
@@ -121,10 +124,10 @@ python tools/extract_assets.py --tool "<배경화면 툴 폴더>" [--gyro C:\pro
 
 ## 적용 가이드 다시 가져오기
 
-가이드 원문은 로컬 툴 폴더의 `INSTALL_GUIDE.md`와 `guide.html`이다. 원문이 바뀌면 아래를 다시 돌린다.
+가이드 원문은 `source/tool`의 `INSTALL_GUIDE.md`와 `guide.html`이다. 원문이 바뀌면 아래를 다시 돌린다.
 
 ```
-python tools/sync_guide.py --tool "<배경화면 툴 폴더>"
+python tools/sync_guide.py
 ```
 
 로컬 툴 기준으로 적힌 곳(2-2·2-3장의 파일 만들기, 5장의 그림 한 장 만들기, 출력 폴더 이름)만 이 사이트의 방식으로 바꾸고 나머지는 원문 그대로 둔다. 바꿔 넣는 글은 스크립트 안에 있다. 원문에 로컬 전용 내용이 새로 생기면 스크립트가 멈추고 그 줄을 알려 준다. 가이드 위쪽의 방법 버튼(Erosion · Nugget · Android, `guide.html?doc=`)도 이 스크립트가 넣는다. Erosion과 Nugget은 `INSTALL_GUIDE.md`에서 다른 방법의 장을 빼고 보여 주고, Android는 이 사이트에서 직접 쓰는 `ANDROID_GUIDE.md`를 보여 준다.
@@ -140,7 +143,7 @@ await fetch('/_out/a.json', { method: 'POST', body: JSON.stringify(astrae.layout
 ```
 
 ```
-python tools/compare_tendies.py --tool "<배경화면 툴 폴더>" --js out/a.tendies --layout out/a.json
+python tools/compare_tendies.py --js out/a.tendies --layout out/a.json
 ```
 
 세 가지를 본다. 파이썬 쪽 결과는 임시 폴더에 만들고, 원본 폴더에는 아무것도 쓰지 않는다.

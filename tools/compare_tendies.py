@@ -1,6 +1,6 @@
 """Check a .tendies the site assembled against what the Python tool makes for the same composition.
 
-    python tools/compare_tendies.py --tool <wallpaper tool folder> --js out/astrae_iphone.tendies --layout out/layout.json
+    python tools/compare_tendies.py --js out/astrae_iphone.tendies --layout out/layout.json
 
 --js and --layout come from the page (see DEVELOP.md "확인"): window.astrae.build() and window.astrae.layout().
 Nothing is written into the tool folder or the gyro project; the Python reference is built in a temporary folder.
@@ -46,7 +46,8 @@ def diff(a, b):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tool', required=True); ap.add_argument('--gyro', default=r'C:\project\gyro-wallpaper')
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'source')
+    ap.add_argument('--tool', default=os.path.join(src, 'tool')); ap.add_argument('--gyro', default=os.path.join(src, 'gyro'))
     ap.add_argument('--js', required=True); ap.add_argument('--layout', required=True)
     ap.add_argument('--keep', help='folder to copy both sets of pictures into (page_*.png / python_*.png) for the worst differences')
     a = ap.parse_args()

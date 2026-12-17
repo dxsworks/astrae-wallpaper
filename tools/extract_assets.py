@@ -1,6 +1,6 @@
-"""Rebuild site/assets/ from the local wallpaper tool folder and the gyro-wallpaper project. Both are only read.
+"""Rebuild site/assets/ from the local wallpaper tool (source/tool) and the gyro project (source/gyro). Both are only read.
 
-    python tools/extract_assets.py --tool <wallpaper tool folder> [--gyro C:/project/gyro-wallpaper] [--only CH10001_SUD ...]
+    python tools/extract_assets.py [--only CH10001_SUD ...]
 
 What lands in site/assets/ (everything the site needs, nothing else):
     config.json                 devices and models, pictures, characters, constants shared with the Python tool
@@ -302,8 +302,8 @@ def characters(tool, gyro, only):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tool', required=True, help='folder of the local wallpaper tool (tool.html, make_new.py, ...)')
-    ap.add_argument('--gyro', default=r'C:\project\gyro-wallpaper')
+    ap.add_argument('--tool', default=os.path.join(HERE, 'source', 'tool'), help='folder of the local wallpaper tool (tool.html, make_new.py, ...)')
+    ap.add_argument('--gyro', default=os.path.join(HERE, 'source', 'gyro'))
     ap.add_argument('--only', nargs='*', help='rebuild the scenes of these characters only')
     a = ap.parse_args()
     tool, gyro = os.path.abspath(a.tool), os.path.abspath(a.gyro)

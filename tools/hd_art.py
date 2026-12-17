@@ -1,4 +1,4 @@
-"""Sharper, a little more vivid pictures for the site:  python tools/hd_art.py --tool <wallpaper tool folder> --cugan <realcugan-ncnn-vulkan folder> [ids...]
+"""Sharper, a little more vivid pictures for the site:  python tools/hd_art.py --cugan <realcugan-ncnn-vulkan folder> [ids...]
 
 The pictures were as small as their originals (1184x832, 756x1344 ...), so a phone or iPad stretched them 2-3x and
 they looked blurred. This rebuilds each one from the tool's input/:
@@ -58,7 +58,7 @@ def upscale(im, size, cugan):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--tool', required=True); ap.add_argument('--cugan', required=True); ap.add_argument('ids', nargs='*')
+    ap = argparse.ArgumentParser(); ap.add_argument('--tool', default=os.path.join(HERE, 'source', 'tool')); ap.add_argument('--cugan', required=True); ap.add_argument('ids', nargs='*')
     a = ap.parse_args()
     cp = os.path.join(A, 'config.json'); cfg = json.load(open(cp, encoding='utf-8'))
     src = lambda i: os.path.join(a.tool, 'input', f'art_{i}.webp')

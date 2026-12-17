@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>자이로 배경화면 미리보기 (근사치)</title>
+<style>
+  body { margin: 0; background: #111; color: #ddd; font: 14px/1.5 system-ui, sans-serif; }
+  header { padding: 16px 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  header input[type=range] { width: 320px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 24px; padding: 0 24px 32px; }
+  .item { width: 195px; }
+  .item h3 { font-size: 13px; margin: 8px 0 2px; color: #fff; }
+  .item p { font-size: 12px; margin: 0; color: #999; }
+  /* phone: 390x844 pt canvas at 0.5 scale */
+  .phone { position: relative; width: 195px; height: 422px; border-radius: 28px; overflow: hidden;
+           background: linear-gradient(#26263f, #0d0d17); box-shadow: 0 0 0 3px #333; }
+  .clock { position: absolute; top: 34px; width: 100%; text-align: center; color: #fff; z-index: 0; }
+  .clock .d { font-size: 9px; opacity: .8; } .clock .t { font-size: 46px; font-weight: 600; line-height: 1; }
+  /* card: 280x380 pt, center at y=350 from bottom -> top = 844-350-190 = 304 pt */
+  .stage { position: absolute; left: 25px; top: 152px; width: 140px; height: 190px; perspective: 100000px; }
+  .card, .arm { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .face { position: absolute; inset: 0; background-size: cover; }
+  .hidebf .face { backface-visibility: hidden; }
+  .frame { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; background: #000; }
+</style>
+</head>
+<body>
+<header>
+  <label>좌우 기울기 <input id="tilt" type="range" min="-1" max="1" step="0.01" value="0"> <span id="tv">0.00</span></label>
+  <label>잠금 해제(위로 밀기) <input id="unlock" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <label><input id="auto" type="checkbox" checked> 자동으로 흔들기</label>
+  <span style="color:#888">-1 = 왼쪽 끝, +1 = 오른쪽 끝. 실제 폰에서 기울기 1이 몇 도인지는 기기에서 확인해야 해.</span>
+</header>
+<div class="grid" id="grid"></div>
+<script>
+const ASSETS = {}; /*ASSETS*/
+const A = n => `url(${ASSETS[n] || 'out/assets/' + n})`;
+const clock = '<div class="clock"><div class="d">12월 7일 월요일</div><div class="t">9:41</div></div>';
+// values mirrored from build.py
+const HOME_SCALE = 0.78, HOME_DROP = 90, HOME_DIM = 0.4;
+const LENS_W = 4, T1 = 1 / 3, T2 = 1 / 3 + 0.25, FADE_EDGE = 0.2, FADE_SPAN = 0.25, SHEEN = 220;
+const CW = 280, CH = 380, S = 2;   // card in pt, canvas scale
+const img = n => { const i = new Image(); i.src = ASSETS[n] || 'out/assets/' + n; return i; };
+const LIMG = img('lens_left.png'), CIMG = img('lens_center.png'), RIMG = img('lens_right.png');
+const sheenHTML = id => `<div id="${id}" style="position:absolute;top:0;bottom:0;left:-70px;width:280px;
+  background:linear-gradient(72deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%)"></div>`;
+const sheenMove = (id, t) => document.getElementById(id).style.transform = `translateX(${t * SHEEN / 2}px)`;
+function drawLens(cv, t) {          // same geometry as scene_lenticular_strips: fixed slices, sliding windows
+  const g = cv.getContext('2d'), m = LENS_W / (T2 - T1), ww = m * (1 - T1);
+  const sx = CIMG.naturalWidth / CW || 3;
+  g.drawImage(CIMG, 0, 0, cv.width, cv.height);
+  for (const [im, sgn] of [[LIMG, 1], [RIMG, -1]]) {
+    const d = LENS_W + sgn * m * (t + sgn * T1);           // window offset from its slice
+    const a = Math.max(d, 0), b = Math.min(d + ww, LENS_W);
+    if (b <= a) continue;
+    for (let x0 = 0; x0 < CW; x0 += LENS_W) {
+      const l = x0 + a, r = Math.min(x0 + b, CW);
+      if (r > l) g.drawImage(im, l * sx, 0, (r - l) * sx, CH * sx, l * S, 0, (r - l) * S, CH * S);
+    }
+  }
+}
+const clamp = v => Math.min(1, Math.max(0, v));
+const scenes = [
+  { title: '01 자이로 동작 확인', note: '검증된 위치 이동 방식. 이게 안 움직이면 설치 문제',
+    html: `<div class="card" id="c01"><div class="face" style="background-image:${A('char_smile.png')}"></div></div>`,
+    apply: t => c01.style.transform = `translateX(${t * 20}px)` },
+  { unlock: true, title: '02 렌티큘러 (줄무늬 창)', note: '위치 이동만 사용. 가운데=웃음, 왼쪽=윙크, 오른쪽=놀람. 바뀌는 순간 줄무늬',
+    html: `<div class="frame"><canvas id="c02" width="${CW * S}" height="${CH * S}" style="width:100%;height:100%"></canvas>${sheenHTML('sh02')}</div>`,
+    apply: t => { drawLens(c02, t); sheenMove('sh02', t); } },
+  { unlock: true, title: '03 렌티큘러 (투명도)', note: '04가 폰에서 될 때만 동작. 줄무늬 없이 겹쳐서 바뀜',
+    html: `<div class="frame"><div class="face" style="background-image:${A('lens_center.png')}"></div><div class="face" id="c03l" style="background-image:${A('lens_left.png')}"></div><div class="face" id="c03r" style="background-image:${A('lens_right.png')}"></div>${sheenHTML('sh03')}</div>`,
+    apply: t => { c03l.style.opacity = clamp((-t - FADE_EDGE) / FADE_SPAN); c03r.style.opacity = clamp((t - FADE_EDGE) / FADE_SPAN); sheenMove('sh03', t); } },
+  { title: '04 투명도 실험', note: '왼쪽=빨강, 오른쪽=파랑, 가운데=보라. 폰에서 되는지가 관건',
+    html: `<div class="face" style="background-image:${A('test_red_A.png')}"></div><div class="face" id="c04" style="background-image:${A('test_blue_B.png')}"></div>`,
+    apply: t => c04.style.opacity = (t + 1) / 2 },
+  { title: '05 플랜 B: 밀려나며 드러나기', note: '앞 그림이 옆으로 빠지며 뒤 그림이 보임',
+    html: `<div class="frame"><div class="face" id="c05b" style="left:-10px;right:-10px;background-image:${A('slide_back.png')}"></div><div class="face" id="c05f" style="left:-30px;right:-30px;background-image:${A('slide_front.png')}"></div></div>`,
+    apply: t => { c05f.style.transform = `translateX(${t * 170}px)`; c05b.style.transform = `translateX(${-t * 10}px)`; } },
+];
+const grid = document.getElementById('grid');
+for (const s of scenes) {
+  grid.insertAdjacentHTML('beforeend', `<div class="item"><div class="phone">${s.unlock ? '<div class="dim" style="position:absolute;inset:0;background:#000;opacity:0"></div>' : ''}${clock}<div class="stage${s.unlock ? ' ustage' : ''}">${s.html}</div></div><h3>${s.title}</h3><p>${s.note}</p></div>`);
+}
+const tilt = document.getElementById('tilt'), tv = document.getElementById('tv'), auto = document.getElementById('auto');
+const unlock = document.getElementById('unlock');
+function applyUnlock() {      // lock -> home: Unlock Stage position.y / scale, Unlock Dim opacity (linear, like iOS)
+  const u = +unlock.value;
+  document.querySelectorAll('.ustage').forEach(e => e.style.transform = `translateY(${u * HOME_DROP / 2}px) scale(${1 - (1 - HOME_SCALE) * u})`);
+  document.querySelectorAll('.dim').forEach(e => e.style.opacity = u * HOME_DIM);
+}
+unlock.oninput = applyUnlock;
+function apply(t) { tv.textContent = t.toFixed(2); for (const s of scenes) s.apply(t); }
+tilt.oninput = () => { auto.checked = false; apply(+tilt.value); };
+(function loop(ts) { if (auto.checked) { const t = Math.sin(ts / 1400); tilt.value = t; apply(t); } requestAnimationFrame(loop); })(0);
+apply(0);
+</script>
+</body>
+</html>

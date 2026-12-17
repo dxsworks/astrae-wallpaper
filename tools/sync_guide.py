@@ -1,4 +1,4 @@
-"""Bring the install guide from the local tool into site/:  python tools/sync_guide.py --tool <wallpaper tool folder>
+"""Bring the install guide from the local tool into site/:  python tools/sync_guide.py
 
 Copies guide.html, INSTALL_GUIDE.md and the pictures in guide/ (read only there) and rewrites the parts that
 describe the local Python tool, so they describe this site instead: step 5 and the folded "툴에서 막힐 때" part
@@ -96,7 +96,7 @@ def adapt(g):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--tool', required=True); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('--tool', default=os.path.join(HERE, 'source', 'tool')); a = ap.parse_args()
     rd = lambda n: open(os.path.join(a.tool, n), encoding='utf-8').read().replace('\r', '')
     wr = lambda n, s: open(os.path.join(SITE, n), 'w', encoding='utf-8', newline='\n').write(s)
     g = adapt(rd('INSTALL_GUIDE.md'))

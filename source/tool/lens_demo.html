@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전환 방식 비교</title>
+<style>
+  :root { --bg:#0B1120; --panel:#0F172A; --card:#1B2336; --border:#334155; --fg:#F8FAFC; --fg-2:#94A3B8; --accent:#22C55E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .seg button { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .seg button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 14px; background: #000; touch-action: none; cursor: ew-resize; }
+  .row { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+  .row label { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; }
+  input[type=range] { flex: 1; min-height: 44px; accent-color: var(--accent); }
+  #note { color: var(--fg-2); margin: 0; min-height: 3em; }
+  #which { color: var(--fg-2); font-variant-numeric: tabular-nums; }
+</style>
+<main>
+  <h1>다음 그림으로 넘어가는 방식 비교</h1>
+  <div class="seg" id="modes" role="group" aria-label="전환 방식"></div>
+  <canvas id="cv" width="1366" height="1024" aria-label="잠금화면 미리보기"></canvas>
+  <div class="row">
+    <label>기울이기 <input type="range" id="tilt" min="-1" max="1" step="0.002" value="0"></label>
+    <div class="seg" style="margin:0"><button id="auto" aria-pressed="false">자동으로 흔들기</button></div>
+    <span id="which"></span>
+  </div>
+  <p id="note"></p>
+</main>
+<script>
+const MODES = [
+  { id: 'sweep', label: '① 경계가 쓸고 지나가기', note: '가는 줄무늬가 섞인 띠가 화면을 가로지르며 다음 그림이 나타나요. 실제 렌티큘러 카드에서 바뀌는 경계가 지나가는 모습이에요. 파일이 가장 가벼워요.' },
+  { id: 'fine', label: '② 가는 줄로 한꺼번에', note: '화면 전체가 동시에 바뀌어요. 지금 방식에서 조각 폭만 10pt로 줄였어요. 파일이 무거워져서 버벅일 수 있어요.' },
+  { id: 'fade', label: '③ 겹치며 바뀌기', note: '줄 없이 두 그림이 겹쳐 보이다가 바뀌어요. 기울기에 투명도를 묶는 기능이 기기에서 되는지 먼저 시험해 봐야 해요.' },
+  { id: 'now', label: '지금 (40pt 조각)', note: '지금 아이패드에 들어가 있는 방식이에요. 비교용이에요.' },
+];
+const W = 1366, H = 1024, N = 5, POS = [-2, -1, 0, 1, 2];
+const $ = id => document.getElementById(id);
+const cv = $('cv'), cx = cv.getContext('2d');
+const off = Object.assign(document.createElement('canvas'), { width: W, height: H }), ox = off.getContext('2d');
+let mode = 'sweep', auto = false, t0 = 0;
+
+const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+let pics = [], text;
+
+// same switch points as make_tendies.py bounds(): every position owns an equal stretch of tilt
+const wd = 2 / (2 * 2 + 1), BS = [-1.5, -0.5, 0.5, 1.5].map(v => v * wd);
+const span = () => mode === 'sweep' ? wd * 0.7 : Math.min(0.2, 0.375 * wd);
+
+// sweep mask: a band of fine lines whose width grows from nothing to solid, then solid
+const BAND = 220, Q = 4;
+const mask = Object.assign(document.createElement('canvas'), { width: BAND + W + 2, height: 1 }), mx = mask.getContext('2d');
+(() => {
+  const g = mx.createLinearGradient(0, 0, BAND, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
+  mx.fillStyle = g; mx.fillRect(0, 0, BAND, 1);
+  mx.fillStyle = '#000';
+  for (let x = 0; x < BAND; x += Q) mx.fillRect(x + Q * (1 - (x + Q / 2) / BAND), 0, Q * (x + Q / 2) / BAND, 1);
+  mx.fillRect(BAND, 0, W + 2, 1);
+})();
+
+function over(img, p) {            // draw the next picture over the current one at transition progress p (0..1)
+  if (p <= 0) return;
+  if (p >= 1) return cx.drawImage(img, 0, 0, W, H);
+  if (mode === 'fade') { cx.globalAlpha = p; cx.drawImage(img, 0, 0, W, H); cx.globalAlpha = 1; return; }
+  ox.globalCompositeOperation = 'source-over'; ox.clearRect(0, 0, W, H); ox.drawImage(img, 0, 0, W, H);
+  ox.globalCompositeOperation = 'destination-in';
+  if (mode === 'sweep') ox.drawImage(mask, W - p * (W + BAND), 0, mask.width, H);
+  else {
+    const w = mode === 'fine' ? 10 : 40;
+    ox.beginPath(); for (let x = 0; x < W; x += w) ox.rect(x + w * (1 - p), 0, w * p, H); ox.fill();
+  }
+  cx.drawImage(off, 0, 0);
+}
+
+function draw() {
+  if (!pics.length) return;
+  const t = +$('tilt').value, S = span();
+  cx.drawImage(pics[0], 0, 0, W, H);
+  let front = 0;
+  BS.forEach((b, j) => { const p = (t - (b - S / 2)) / S; over(pics[j + 1], p); if (p >= 0.5) front = j + 1; });
+  cx.drawImage(text, 0, 0, W, H);
+  $('which').textContent = `${front + 1}번째 그림`;
+}
+
+MODES.forEach(m => {
+  const b = document.createElement('button'); b.textContent = m.label; b.dataset.id = m.id;
+  b.onclick = () => { mode = m.id; show(); }; $('modes').append(b);
+});
+function show() {
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.id === mode);
+  $('note').textContent = MODES.find(m => m.id === mode).note; draw();
+}
+$('tilt').oninput = () => { stop(); draw(); };
+const point = e => { stop(); const b = cv.getBoundingClientRect(); $('tilt').value = (e.clientX - b.left) / b.width * 2 - 1; draw(); };
+cv.onpointermove = e => { if (e.pointerType === 'mouse' || e.buttons) point(e); };
+cv.onpointerdown = point;
+function stop() { auto = false; $('auto').setAttribute('aria-pressed', false); }
+$('auto').onclick = () => { auto = !auto; $('auto').setAttribute('aria-pressed', auto); if (auto) { t0 = performance.now(); requestAnimationFrame(tick); } };
+function tick(now) { if (!auto) return; $('tilt').value = Math.sin((now - t0) / 2600); draw(); requestAnimationFrame(tick); }
+
+Promise.all([...Array(N).keys()].map(i => load(`out/demo/lens_${i}.jpg`)).concat(load('out/demo/text.png')))
+  .then(a => { text = a.pop(); pics = a; show(); });
+</script>
+</html>

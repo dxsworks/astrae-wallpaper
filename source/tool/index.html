@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>만든 배경화면</title>
+<style>
+  :root { --bg: #0B1120; --card: #1B2336; --muted: #272F42; --border: #334155; --fg: #F8FAFC; --fg-2: #94A3B8; --r: 8px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 Inter, system-ui, "Malgun Gothic", sans-serif; }
+  header { padding: 20px 24px; display: flex; gap: 12px; align-items: center; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 auto 0 0; }
+  button, a.btn { font: inherit; color: inherit; background: var(--muted); border: 0; border-radius: var(--r); padding: 0 14px; height: 36px; line-height: 36px; cursor: pointer; text-decoration: none; transition: background .15s; }
+  button:hover, a.btn:hover { background: var(--border); }
+  :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding: 0 24px 40px; align-items: start; }
+  figure { margin: 0; }
+  figure button { padding: 0; height: auto; display: block; width: 100%; background: #000; border-radius: 6px; overflow: hidden; cursor: zoom-in; }
+  img { width: 100%; display: block; }
+  figcaption { padding-top: 6px; color: var(--fg-2); font-size: 13px; }
+  #empty { color: var(--fg-2); padding: 0 24px; }
+  #big { position: fixed; inset: 0; background: #000e; display: none; overflow: auto; cursor: zoom-out; }
+  #big img { width: auto; max-width: none; margin: auto; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><h1>만든 배경화면</h1><button onclick="load()">새로고침</button><a class="btn" href="guide.html">적용 가이드</a><a class="btn" href="tool.html">구성 툴</a></header>
+<p id="empty" hidden>아직 만든 배경화면이 없어요.</p>
+<main id="g"></main>
+<div id="big" onclick="this.style.display='none'"><img alt="원본 크기"></div>
+<script>
+const NAMES = { ipad: '아이패드', iphone: '아이폰' };
+async function load() {
+  const html = await (await fetch('out/?t=' + Date.now())).text();
+  let labels = {};
+  try { labels = await (await fetch('arts.json')).json(); } catch (e) {}
+  const names = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a')]
+    .map(a => a.getAttribute('href')).filter(h => /^(ipad|iphone)_\w+_preview\.jpg$/i.test(h)).sort();
+  document.getElementById('empty').hidden = names.length > 0;
+  document.getElementById('g').innerHTML = names.map(h => {
+    const [, t, id] = h.match(/^(ipad|iphone)_(\w+)_preview\.jpg$/i), name = `${NAMES[t]} · ${(labels[id] || {}).label || id}`;
+    return `<figure><button onclick="zoom('out/${h.replace('_preview.jpg', '.png')}')" aria-label="${name} 크게 보기"><img loading="lazy" src="out/${h}?t=${Date.now()}" alt="${name}"></button><figcaption>${name}</figcaption></figure>`;
+  }).join('');
+}
+function zoom(src) { const b = document.getElementById('big'); b.querySelector('img').src = src + '?t=' + Date.now(); b.style.display = 'block'; }
+load();
+</script>
+</body>
+</html>

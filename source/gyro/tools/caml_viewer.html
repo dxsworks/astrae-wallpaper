@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>CAML 배경화면 뷰어 (근사치)</title>
+<style>
+  body { margin: 0; background: #15151a; color: #ddd; font: 14px/1.5 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding: 12px 18px; background: #1f1f27; }
+  header label { display: flex; gap: 6px; align-items: center; }
+  select, input[type=range] { accent-color: #8a7cff; }
+  #stage { display: flex; justify-content: center; align-items: center; height: calc(100vh - 120px); }
+  #device { position: relative; overflow: hidden; background: #000; box-shadow: 0 0 0 10px #2a2a33, 0 0 0 12px #444; }
+  #root { position: absolute; transform-origin: 0 0; }
+  .L { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
+  #clock { position: absolute; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.35); pointer-events: none; z-index: 5; }
+  #clock .d { font-weight: 600; opacity: .9; } #clock .t { font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+  .note { color: #888; font-size: 12px; padding: 4px 18px; }
+</style>
+</head>
+<body>
+<header>
+  <label>배경화면 <select id="file"></select></label>
+  <label>기기 <select id="dev">
+    <option value="393x852">iPhone 6.1"</option>
+    <option value="834x1210">iPad 11" 세로</option>
+    <option value="1210x834">iPad 11" 가로</option>
+    <option value="1032x1376">iPad 13" 세로</option>
+    <option value="1376x1032">iPad 13" 가로</option>
+    <option value="820x1180">iPad 10세대 세로</option>
+    <option value="1180x820">iPad 10세대 가로</option>
+  </select></label>
+  <label>전환 <select id="trans">
+    <option value="lock>home">잠금 → 홈 (위로 밀기)</option>
+    <option value="sleep>lock">잠자기 → 잠금 (화면 켜기)</option>
+  </select></label>
+  <label>진행 <input id="u" type="range" min="0" max="1" step="0.01" value="0"><span id="uv">0.00</span></label>
+  <label>좌우 기울기 <input id="tx" type="range" min="-1" max="1" step="0.01" value="0"></label>
+  <label>시계 <select id="clockpos"><option value="center">위 가운데</option><option value="left">왼쪽 위</option><option value="none">숨김</option></select></label>
+  <label><input id="play" type="checkbox"> 자동 재생</label>
+</header>
+<div class="note">main.caml을 그대로 읽어 그리는 근사 미리보기. 상태값(잠금/홈/잠자기)은 진행도에 따라 선형으로, 자이로는 기울기에 따라 선형으로 적용. 시계 위치·크기는 대략이며 iPad 가로에서 시계 위치는 확인되지 않음.</div>
+<div id="stage"><div id="device"><div id="root"></div><div id="clock"><div class="d">12월 8일 화요일</div><div class="t">9:41</div></div></div></div>
+<script type="module">
+const FILES = [
+  ['/out_erin/erin_ipad_unlock.main.caml', '에린 iPad · 위로 밀면 눈 뜨기'],
+  ['/out_erin/erin_ipad_wake.main.caml', '에린 iPad · 화면 켜면 눈 뜨기'],
+  ['/out_erin/erin_unlock.main.caml', '에린 iPhone · 위로 밀면 눈 뜨기'],
+  ['/out_erin/erin_wake.main.caml', '에린 iPhone · 화면 켜면 눈 뜨기'],
+  ['/out_erin/erin_ipad_tilt.main.caml', '에린 iPad · 기울이면 컷인'],
+  ['/out_erin/erin_tilt.main.caml', '에린 iPhone · 기울이면 컷인'],
+  ['/out/02_lenticular_strips.main.caml', '렌티큘러 카드 (iPhone)'],
+];
+const $ = id => document.getElementById(id);
+for (const [v, t] of FILES) $('file').add(new Option(t, v));
+try {   // every character built by build_all.py
+  const KINDS = [['ipad_unlock', 'iPad 밀면'], ['ipad_wake', 'iPad 켜면'], ['ipad_tilt', 'iPad 기울이면'], ['unlock', 'iPhone 밀면'], ['wake', 'iPhone 켜면'], ['tilt', 'iPhone 기울이면']];
+  for (const c of await (await fetch('/sources/sud_list.json')).json())
+    for (const [k, t] of KINDS) $('file').add(new Option(`${c.name || c.label} · ${t}`, `/out_all/${c.label}/${c.label}_${k}.main.caml`));
+} catch (e) {}
+const q = new URLSearchParams(location.search);
+if (q.get('file')) $('file').value = q.get('file');
+if (q.get('dev')) $('dev').value = q.get('dev');
+let layers = {}, props = [], par = [], W = 390, H = 844;
+const num = s => s.split(/\s+/).map(Number);
+
+async function loadFile() {
+  const path = $('file').value, base = path.replace(/[^/]+$/, '') + 'assets/';
+  $('trans').value = path.includes('wake') ? 'sleep>lock' : 'lock>home';   // the transition that file is made for
+  const bust = Date.now();   // never show a cached older build
+  const xml = new DOMParser().parseFromString(await (await fetch(path + '?' + bust, { cache: 'no-store' })).text(), 'application/xml');
+  const top = xml.documentElement.firstElementChild;
+  [, , W, H] = num(top.getAttribute('bounds'));
+  props = [...top.querySelectorAll(':scope > style > wallpaperPropertyGroups > NSDictionary')].map(d => {
+    const g = k => d.querySelector(':scope > ' + k)?.getAttribute('value');
+    return { name: g('layerName'), kp: g('keyPath'), lock: +g('v_lock'), home: +g('v_home'), sleep: +g('v_sleep') };
+  });
+  par = [...top.querySelectorAll(':scope > style > wallpaperParallaxGroups > NSDictionary')].map(d => {
+    const g = k => d.querySelector(':scope > ' + k)?.getAttribute('value');
+    return { name: g('layerName'), axis: g('axis'), kp: g('keyPath'), lo: +g('mapMinTo'), hi: +g('mapMaxTo') };
+  });
+  layers = {};
+  const pending = [];
+  const root = $('root'); root.innerHTML = '';
+  root.style.width = W + 'px'; root.style.height = H + 'px';
+  const build = (el, parentDiv) => {
+    for (const ch of el.querySelectorAll(':scope > sublayers > *')) {
+      const div = document.createElement('div'); div.className = 'L';
+      const [, , w, h] = num(ch.getAttribute('bounds'));
+      const [x, y] = num(ch.getAttribute('position'));
+      const [ax, ay] = ch.getAttribute('anchorPoint') ? num(ch.getAttribute('anchorPoint')) : [0.5, 0.5];
+      const m = /scale\(([-\d.e]+)/.exec(ch.getAttribute('transform') || '');
+      const L = { div, w, h, x, y, ax, ay, s: m ? +m[1] : 1, op: +(ch.getAttribute('opacity') ?? 1), tx: 0, ty: 0 };
+      Object.assign(div.style, { width: w + 'px', height: h + 'px', transformOrigin: `${ax * 100}% ${(1 - ay) * 100}%` });
+      if (ch.getAttribute('masksToBounds') === '1') div.style.overflow = 'hidden';
+      if (ch.getAttribute('cornerRadius')) div.style.borderRadius = ch.getAttribute('cornerRadius') + 'px';
+      const bc = ch.getAttribute('backgroundColor');
+      if (bc) div.style.background = `rgb(${num(bc).slice(0, 3).map(v => Math.round(v * 255)).join(',')})`;
+      const img = ch.querySelector(':scope > contents > CGImage');
+      if (img) {   // a real <img>, decoded up front: CSS backgrounds decode lazily, so strips popped in late while tilting
+        const im = new Image();
+        im.decoding = 'sync';
+        im.src = `${base}${img.getAttribute('src').split('/').pop()}?${bust}`;
+        im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
+        pending.push(im.decode().catch(() => {}));
+        div.appendChild(im);
+      }
+      layers[ch.getAttribute('name')] = L;
+      parentDiv.appendChild(div);
+      build(ch, div);
+    }
+  };
+  build(top, root);
+  await Promise.all(pending);      // every picture decoded before the first frame is shown
+  layout(); apply();
+}
+function place(L) {
+  const s = L.div.style;
+  s.left = (L.x + L.tx - L.ax * L.w) + 'px';
+  s.bottom = (L.y + L.ty - L.ay * L.h) + 'px';   // y axis points up, like the CAML (geometryFlipped = 0)
+  s.transform = `scale(${L.s})`;
+  s.opacity = Math.min(1, Math.max(0, L.op));
+}
+function apply() {
+  const u = +$('u').value, [from, to] = $('trans').value.split('>'), t = +$('tx').value;
+  $('uv').textContent = u.toFixed(2);
+  for (const p of props) {
+    const L = layers[p.name]; if (!L) continue;
+    const v = p[from] + (p[to] - p[from]) * u;
+    if (p.kp === 'position.x') L.x = v; else if (p.kp === 'position.y') L.y = v;
+    else if (p.kp === 'transform.scale.xy') L.s = v; else if (p.kp === 'opacity') L.op = v;
+  }
+  for (const L of Object.values(layers)) { L.tx = 0; L.ty = 0; }
+  for (const p of par) {
+    const L = layers[p.name]; if (!L) continue;
+    const tilt = p.axis === 'x' ? t : 0, v = p.lo + (p.hi - p.lo) * (tilt + 1) / 2;
+    if (p.kp === 'opacity') L.op = v; else if (p.kp.endsWith('.x')) L.tx += v; else L.ty += v;
+  }
+  for (const L of Object.values(layers)) place(L);
+}
+function layout() {
+  const [vw, vh] = $('dev').value.split('x').map(Number);
+  const fit = Math.min((innerWidth - 80) / vw, (innerHeight - 170) / vh);
+  const dev = $('device'); dev.style.width = vw * fit + 'px'; dev.style.height = vh * fit + 'px';
+  dev.style.borderRadius = (vw < 500 ? 46 : 22) * fit + 'px';
+  const s = Math.max(vw / W, vh / H) * fit;                       // PosterBoard aspect-fills the root
+  const root = $('root');
+  root.style.transform = `translate(${(vw * fit - W * s) / 2}px, ${(vh * fit - H * s) / 2}px) scale(${s})`;
+  const c = $('clock'), pos = $('clockpos').value, phone = vw < 500;
+  c.style.display = pos === 'none' ? 'none' : '';
+  const big = (phone ? 92 : 118) * fit;
+  c.querySelector('.t').style.fontSize = big + 'px';
+  c.querySelector('.d').style.fontSize = big * 0.2 + 'px';
+  c.style.top = (phone ? 62 : 48) * fit + 'px';
+  if (pos === 'left') { c.style.left = 48 * fit + 'px'; c.style.transform = ''; c.style.textAlign = 'left'; }
+  else { c.style.left = '50%'; c.style.transform = 'translateX(-50%)'; c.style.textAlign = 'center'; }
+}
+['u', 'tx', 'trans'].forEach(id => $(id).oninput = apply);
+['dev', 'clockpos'].forEach(id => $(id).oninput = layout);
+$('file').onchange = loadFile;
+addEventListener('resize', layout);
+(function loop(ts) {
+  if ($('play').checked) { $('u').value = (Math.sin(ts / 1500) + 1) / 2; $('tx').value = Math.sin(ts / 2300); apply(); }
+  requestAnimationFrame(loop);
+})(0);
+loadFile();
+</script>
+</body>
+</html>

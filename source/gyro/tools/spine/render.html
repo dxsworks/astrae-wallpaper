@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>spine render</title>
+<style>body{margin:0;background:#333}canvas{background:repeating-conic-gradient(#888 0 25%,#aaa 0 50%) 0 0/20px 20px;max-width:100vw}</style>
+</head><body><canvas id="c" width="1000" height="1000"></canvas>
+<script src="/sources/CH10001_SUD/spine-webgl.min.js"></script>
+<script>
+// usage from devtools/automation:
+//   await load('/sources/CH10001_SUD/')                 -> {animations:[{name,duration}], bounds}
+//   await renderFrames({anim, fps, w, h, cx, cy, scale, out, skin?, from?, to?})
+window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 16);   // a hidden tab pauses rAF and spine's loadAll() waits on it
+let ctx, renderer, data, skeleton, state, PMA = false;   // atlas has no pma flag -> straight alpha
+const canvas = document.getElementById('c');
+async function load(base) {
+  ctx = new spine.ManagedWebGLRenderingContext(canvas, { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+  const am = new spine.AssetManager(ctx, base);
+  am.loadBinary('skeleton.skel'); am.loadTextureAtlas('skeleton.atlas');
+  await am.loadAll();
+  const bin = new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(am.require('skeleton.atlas')));
+  data = bin.readSkeletonData(am.require('skeleton.skel'));
+  skeleton = new spine.Skeleton(data);
+  state = new spine.AnimationState(new spine.AnimationStateData(data));
+  renderer = new spine.SceneRenderer(canvas, ctx, true);
+  skeleton.setToSetupPose(); skeleton.updateWorldTransform(spine.Physics.update);
+  const off = new spine.Vector2(), size = new spine.Vector2(); skeleton.getBounds(off, size, []);
+  return { animations: data.animations.map(a => ({ name: a.name, duration: a.duration })),
+           skins: data.skins.map(s => s.name), bounds: [off.x, off.y, size.x, size.y], width: data.width, height: data.height, x: data.x, y: data.y };
+}
+function pose(anim, t, fps) {          // play from 0 to t at fixed steps so physics settles the same way every time
+  skeleton.setToSetupPose(); state.clearTracks(); state.setAnimation(0, anim, false);
+  if (anim !== 'Idle' && data.findAnimation('Idle')) state.addAnimation(0, 'Idle', true, 0);   // t past the end: the idle loop goes on
+  const dt = 1 / fps; let now = 0;
+  state.apply(skeleton); skeleton.updateWorldTransform(spine.Physics.reset);
+  while (now < t - 1e-6) { const s = Math.min(dt, t - now); state.update(s); state.apply(skeleton); skeleton.update(s); skeleton.updateWorldTransform(spine.Physics.update); now += s; }
+}
+function filterSlots(hide, only) {   // regex strings on slot names; hidden slots draw nothing this frame
+  const h = hide && new RegExp(hide), o = only && new RegExp(only);
+  for (const sl of skeleton.slots) if ((h && h.test(sl.data.name)) || (o && !o.test(sl.data.name))) sl.setAttachment(null);
+}
+function draw(w, h, cx, cy, scale, black = false) {
+  canvas.width = w; canvas.height = h; ctx.gl.viewport(0, 0, w, h);
+  const cam = renderer.camera; cam.position.x = cx; cam.position.y = cy; cam.zoom = 1 / scale;
+  cam.viewportWidth = w; cam.viewportHeight = h; cam.update();
+  ctx.gl.clearColor(0, 0, 0, black ? 1 : 0); ctx.gl.clear(ctx.gl.COLOR_BUFFER_BIT);
+  renderer.begin(); renderer.drawSkeleton(skeleton, PMA); renderer.end();
+}
+async function renderFrames({ anim, fps = 30, w, h, cx, cy, scale = 1, out, from = 0, to = null, hide = null, only = null, black = false }) {
+  const a = data.findAnimation(anim); const end = to ?? a.duration; let i = 0, n = 0;
+  for (let t = from; t <= end + 1e-6; t += 1 / fps, i++) {
+    pose(anim, t, fps); filterSlots(hide, only); draw(w, h, cx, cy, scale, black);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    await fetch(`/frames/${out}/f${String(i).padStart(4, '0')}.png`, { method: 'PUT', body: blob }); n++;
+  }
+  return n;
+}
+function bboxOverAnim(anim, fps = 30) {   // union of skeleton bounds over the animation
+  const a = data.findAnimation(anim); let b = [1e9, 1e9, -1e9, -1e9];
+  const off = new spine.Vector2(), size = new spine.Vector2();
+  for (let t = 0; t <= a.duration + 1e-6; t += 1 / fps) { pose(anim, t, fps); skeleton.getBounds(off, size, []);
+    b = [Math.min(b[0], off.x), Math.min(b[1], off.y), Math.max(b[2], off.x + size.x), Math.max(b[3], off.y + size.y)]; }
+  return b;
+}
+
+// ---- batch helpers (all character illustrations) ----
+function slotBounds(name) {            // world bounds of one slot's attachment in the current pose
+  const sl = skeleton.findSlot(name); if (!sl || !sl.attachment) return null;
+  const a = sl.attachment; let v;
+  if (a.worldVerticesLength !== undefined) { v = new Array(a.worldVerticesLength); a.computeWorldVertices(sl, 0, a.worldVerticesLength, v, 0, 2); }
+  else { v = new Array(8); a.computeWorldVertices(sl, v, 0, 2); }
+  let b = [1e9, 1e9, -1e9, -1e9];
+  for (let i = 0; i < v.length; i += 2) { b = [Math.min(b[0], v[i]), Math.min(b[1], v[i + 1]), Math.max(b[2], v[i]), Math.max(b[3], v[i + 1])]; }
+  return b.map(Math.round);
+}
+const BG_RE = '^(BG|Bg|bg|Screen|screen)';            // background + screen-wide fx slots
+async function charInfo(label) {
+  await load(`/sources/${label}/`);
+  const anims = data.animations.map(a => [a.name, +a.duration.toFixed(2)]);
+  const intro = data.findAnimation('Intro') ? 'Intro' : (data.findAnimation('Idle') ? 'Idle' : data.animations[0].name);
+  const dur = data.findAnimation(intro).duration;
+  pose(intro, Math.min(3, dur), 30);
+  const eyes = skeleton.bones.filter(b => /^[LR]_Eye$/i.test(b.data.name));
+  const face = skeleton.bones.filter(b => /^(Face_01|Face|Head|head)$/.test(b.data.name));
+  const pick = eyes.length ? eyes : face;
+  const eye = pick.length ? [Math.round(pick.reduce((s, b) => s + b.worldX, 0) / pick.length), Math.round(pick.reduce((s, b) => s + b.worldY, 0) / pick.length)] : null;
+  const names = skeleton.slots.map(s => s.data.name);
+  const bgSlots = names.filter(n => new RegExp(BG_RE).test(n));
+  const bg = slotBounds('BG') || (bgSlots.length ? slotBounds(bgSlots[0]) : null);
+  const B = [data.x, data.y, data.x + data.width, data.y + data.height].map(Math.round);
+  // low-res overview pictures for the python side: everything, and the character without background slots
+  const R = bg || B, r = 0.2;
+  const o = { w: Math.round((R[2] - R[0]) * r), h: Math.round((R[3] - R[1]) * r), cx: (R[0] + R[2]) / 2, cy: (R[1] + R[3]) / 2, scale: r,
+              anim: intro, fps: 30, from: Math.min(3, dur), to: Math.min(3, dur) };
+  await renderFrames({ ...o, out: `info_${label}_all` });
+  await renderFrames({ ...o, out: `info_${label}_chr`, hide: BG_RE });
+  return { label, intro, dur: +dur.toFixed(2), anims, eye, eyeFrom: eyes.length ? 'eyes' : (face.length ? 'face' : null), bg, dataB: B, region: R,
+           nSlots: names.length, bgSlots: bgSlots.length, firstSlots: names.slice(0, 4) };
+}
+async function infoAll(labels) {
+  const out = [];
+  for (const l of labels) { try { out.push(await charInfo(l)); } catch (e) { out.push({ label: l, error: String(e) }); } }
+  await fetch('/frames/_info/info.json', { method: 'PUT', body: JSON.stringify(out) });
+  return out.map(o => o.error ? `${o.label} ERR ${o.error}` : `${o.label} ${o.intro} ${o.dur}s eye=${o.eye}(${o.eyeFrom}) bg=${o.bg} bgSlots=${o.bgSlots}/${o.nSlots}`);
+}
+async function renderPlan(name = 'plan') {          // frames/_info/plan.json: [{label, anim, jobs:[{out, region:[x0,y0,x1,y1], scale, times:[...], hide?}]}]
+  const plan = await (await fetch(`/frames/_info/${name}.json?` + Date.now())).json();
+  const done = [];
+  for (const c of plan) {
+    try {
+      await load(`/sources/${c.label}/`);
+      for (const j of c.jobs) {
+        const [x0, y0, x1, y1] = j.region;
+        const o = { w: Math.round((x1 - x0) * j.scale), h: Math.round((y1 - y0) * j.scale), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: j.scale, anim: c.anim, fps: 30, hide: j.hide || null };
+        for (let i = 0; i < j.times.length; i++) await renderFrames({ ...o, from: j.times[i], to: j.times[i], out: `${j.out}_${i}` });
+      }
+      done.push(c.label);
+    } catch (e) { done.push(c.label + ' ERR ' + e); }
+  }
+  return done;
+}
+</script></body></html>

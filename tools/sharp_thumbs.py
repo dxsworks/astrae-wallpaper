@@ -1,4 +1,4 @@
-"""Sharper list tiles:  python tools/sharp_thumbs.py --tool <wallpaper tool folder>
+"""Sharper list tiles:  python tools/sharp_thumbs.py
 
 The tiles were 240 px wide (characters 111) and an iPhone draws a tile at about 250-340 device pixels, so they looked
 blurred. This makes them twice as big from what the site already has at full size:
@@ -19,7 +19,7 @@ CUT = {'g5v': 217 / 240, 'g6v': 235 / 240}      # tall-only pictures: tile = wid
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--tool', required=True)
+    ap.add_argument('--tool', default=os.path.join(HERE, 'source', 'tool'))
     a = ap.parse_args()
     cfg = json.load(open(os.path.join(A, 'config.json'), encoding='utf-8'))
     for art in cfg['arts']:
